@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#171715">
+  <link rel="icon" href="data:,">
+  <title>PoseMuse — Find your pose</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="PoseMuse home"><span class="brand-mark">P</span><span>PoseMuse</span></a>
+    <span class="top-note">Find your angle.</span>
+  </header>
+
+  <main id="homeScreen">
+    <section class="hero">
+      <p class="eyebrow">YOUR PERSONAL POSE GUIDE</p>
+      <h1>Feel natural.<br><em>Look amazing.</em></h1>
+      <p class="hero-copy">Choose a pose, open your camera, and use the mannequin as your quiet on-screen guide.</p>
+      <div class="hero-meta"><span>30 curated poses</span><span class="dot"></span><span>Made for your camera</span></div>
+    </section>
+
+    <section class="library">
+      <div class="section-head">
+        <div><p class="eyebrow">THE POSE LIBRARY</p><h2>Find your pose</h2></div>
+        <span id="poseCount" class="count-pill" aria-live="polite">30 poses</span>
+      </div>
+      <div class="filters" id="categoryFilters" role="group" aria-label="Pose categories">
+        <button class="filter active" data-category="all" aria-pressed="true">All poses</button>
+        <button class="filter" data-category="standing" aria-pressed="false">Standing</button>
+        <button class="filter" data-category="seated" aria-pressed="false">Seated</button>
+        <button class="filter" data-category="half-body" aria-pressed="false">Half body</button>
+        <button class="filter" data-category="selfie" aria-pressed="false">Selfie</button>
+        <button class="filter" data-category="favorites" aria-pressed="false">♡ Saved</button>
+      </div>
+      <div class="location-row">
+        <label for="locationFilter">WHERE ARE YOU?</label>
+        <select id="locationFilter">
+          <option value="all">Any setting</option><option value="outdoor">Outdoors / travel</option>
+          <option value="cafe">Cafe</option><option value="home">At home</option>
+          <option value="party">Party / event</option><option value="formal">Formal</option>
+          <option value="urban">City / street</option><option value="portrait">Portrait</option>
+          <option value="selfie">Selfie</option>
+        </select>
+      </div>
+      <div class="pose-grid" id="poseGrid" aria-live="polite"></div>
+      <p class="library-hint">Tap any pose to open your camera with that mannequin ready as an overlay.</p>
+    </section>
+  </main>
+
+  <section id="cameraScreen" class="camera-screen hidden" aria-label="Camera pose guide">
+    <div class="camera-stage" id="cameraStage">
+      <video id="cameraVideo" autoplay playsinline muted></video>
+      <div class="camera-shade"></div>
+      <img id="poseOverlay" alt="Selected mannequin pose guide">
+      <div class="camera-top">
+        <button class="round-btn" id="backBtn" aria-label="Back to poses">‹</button>
+        <div class="pose-label"><small id="cameraPoseNumber">POSE</small><strong id="cameraPoseTitle">Pose name</strong></div>
+        <button class="round-btn" id="favoriteCameraBtn" aria-label="Save pose">♡</button>
+      </div>
+      <div class="camera-status" id="cameraStatus" role="status" aria-live="polite">Allow camera access to begin</div>
+      <div class="camera-tools">
+        <button class="tool-btn" id="switchCameraBtn"><span>↻</span><small>Flip</small></button>
+        <button class="tool-btn" id="timerBtn"><span>◷</span><small id="timerLabel">Timer</small></button>
+        <button class="tool-btn" id="mirrorBtn" aria-pressed="false"><span>⇋</span><small>Mirror</small></button>
+        <button class="tool-btn" id="resetBtn"><span>⟲</span><small>Reset</small></button>
+      </div>
+      <div class="overlay-panel">
+        <div class="slider-line"><label for="opacityRange">Overlay opacity</label><output id="opacityValue">45%</output></div>
+        <input id="opacityRange" type="range" min="20" max="80" value="45">
+        <div class="slider-line compact"><label for="scaleRange">Mannequin size</label><output id="scaleValue">100%</output></div>
+        <input id="scaleRange" type="range" min="65" max="140" value="100">
+        <details class="advanced-controls">
+          <summary>More adjustments</summary>
+          <div class="slider-line compact"><label for="rotationRange">Straighten</label><output id="rotationValue">0°</output></div>
+          <input id="rotationRange" type="range" min="-10" max="10" value="0">
+        </details>
+      </div>
+      <div class="camera-bottom">
+        <button class="bottom-action" id="infoBtn"><span>ⓘ</span><small>Pose info</small></button>
+        <button class="shutter" id="captureBtn" aria-label="Take photo"><span></span></button>
+        <button class="bottom-action" id="downloadBtn"><span>↓</span><small>Save photo</small></button>
+      </div>
+    </div>
+  </section>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="modal hidden" id="infoModal" role="dialog" aria-modal="true" aria-labelledby="infoTitle"><div class="modal-card"><button class="modal-close" id="closeInfo" aria-label="Close pose info">×</button><p class="eyebrow">POSE NOTE</p><h3 id="infoTitle"></h3><p id="infoText">Use the mannequin as a visual reference. Adjust its size and position to suit your framing.</p><button class="primary-btn" id="gotItBtn">Got it</button></div></div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,482 @@
+[
+  {
+    "id": "pose-01-soft-contrapposto-stand",
+    "number": 1,
+    "title": "Soft contrapposto stand",
+    "category": "standing",
+    "tags": [
+      "travel",
+      "outdoor",
+      "casual"
+    ],
+    "original": "assets/original/pose-01-soft-contrapposto-stand.jpg",
+    "overlay": "assets/overlays/pose-01-soft-contrapposto-stand.png",
+    "width": 848,
+    "height": 1264,
+    "source_filename": "Pose 1, Soft contrapposto stand.JPEG"
+  },
+  {
+    "id": "pose-02-hand-on-hip",
+    "number": 2,
+    "title": "Hand on hip",
+    "category": "standing",
+    "tags": [
+      "party",
+      "outdoor",
+      "formal"
+    ],
+    "original": "assets/original/pose-02-hand-on-hip.jpg",
+    "overlay": "assets/overlays/pose-02-hand-on-hip.png",
+    "width": 896,
+    "height": 1200,
+    "source_filename": "Pose 2, Hand on hip, three-quarter turn.JPEG"
+  },
+  {
+    "id": "pose-03-over-the-shoulder-glance",
+    "number": 3,
+    "title": "Over-the-shoulder glance",
+    "category": "standing",
+    "tags": [
+      "travel",
+      "outdoor",
+      "casual"
+    ],
+    "original": "assets/original/pose-03-over-the-shoulder-glance.jpg",
+    "overlay": "assets/overlays/pose-03-over-the-shoulder-glance.png",
+    "width": 848,
+    "height": 1264,
+    "source_filename": "Pose 3, Over-the-shoulder glance.JPEG"
+  },
+  {
+    "id": "pose-04-hand-in-hair",
+    "number": 4,
+    "title": "Hand in hair",
+    "category": "standing",
+    "tags": [
+      "casual",
+      "outdoor",
+      "party"
+    ],
+    "original": "assets/original/pose-04-hand-in-hair.jpg",
+    "overlay": "assets/overlays/pose-04-hand-in-hair.png",
+    "width": 896,
+    "height": 1200,
+    "source_filename": "Pose 4, Hand in hair.JPEG"
+  },
+  {
+    "id": "pose-05-walking-stride",
+    "number": 5,
+    "title": "Walking stride",
+    "category": "standing",
+    "tags": [
+      "travel",
+      "outdoor"
+    ],
+    "original": "assets/original/pose-05-walking-stride.jpg",
+    "overlay": "assets/overlays/pose-05-walking-stride.png",
+    "width": 848,
+    "height": 1264,
+    "source_filename": "Pose 5, Walking stride.JPEG"
+  },
+  {
+    "id": "pose-06-legs-crossed-stand",
+    "number": 6,
+    "title": "Legs crossed stand",
+    "category": "standing",
+    "tags": [
+      "formal",
+      "cafe",
+      "casual"
+    ],
+    "original": "assets/original/pose-06-legs-crossed-stand.jpg",
+    "overlay": "assets/overlays/pose-06-legs-crossed-stand.png",
+    "width": 896,
+    "height": 1200,
+    "source_filename": "Pose 6, Legs crossed stand..JPEG"
+  },
+  {
+    "id": "pose-07-joyful-arms-up",
+    "number": 7,
+    "title": "Joyful arms up",
+    "category": "standing",
+    "tags": [
+      "travel",
+      "party",
+      "outdoor"
+    ],
+    "original": "assets/original/pose-07-joyful-arms-up.jpg",
+    "overlay": "assets/overlays/pose-07-joyful-arms-up.png",
+    "width": 848,
+    "height": 1264,
+    "source_filename": "Pose 7, Joyful arms up..JPEG"
+  },
+  {
+    "id": "pose-08-hands-in-pockets",
+    "number": 8,
+    "title": "Hands in pockets",
+    "category": "standing",
+    "tags": [
+      "casual",
+      "travel",
+      "urban"
+    ],
+    "original": "assets/original/pose-08-hands-in-pockets.jpg",
+    "overlay": "assets/overlays/pose-08-hands-in-pockets.png",
+    "width": 896,
+    "height": 1200,
+    "source_filename": "Pose 8, Hands in pockets.JPEG"
+  },
+  {
+    "id": "pose-09-hold-the-dress",
+    "number": 9,
+    "title": "Hold the dress",
+    "category": "standing",
+    "tags": [
+      "party",
+      "formal",
+      "outdoor"
+    ],
+    "original": "assets/original/pose-09-hold-the-dress.jpg",
+    "overlay": "assets/overlays/pose-09-hold-the-dress.png",
+    "width": 848,
+    "height": 1264,
+    "source_filename": "Pose 9, Hold the dress.JPEG"
+  },
+  {
+    "id": "pose-10-side-profile-stand",
+    "number": 10,
+    "title": "Side profile stand",
+    "category": "standing",
+    "tags": [
+      "formal",
+      "outdoor",
+      "travel"
+    ],
+    "original": "assets/original/pose-10-side-profile-stand.jpg",
+    "overlay": "assets/overlays/pose-10-side-profile-stand.png",
+    "width": 896,
+    "height": 1200,
+    "source_filename": "Pose 10, Side profile stand.JPEG"
+  },
+  {
+    "id": "pose-11-casual-lean",
+    "number": 11,
+    "title": "Casual lean",
+    "category": "standing",
+    "tags": [
+      "urban",
+      "cafe",
+      "casual"
+    ],
+    "original": "assets/original/pose-11-casual-lean.jpg",
+    "overlay": "assets/overlays/pose-11-casual-lean.png",
+    "width": 848,
+    "height": 1264,
+    "source_filename": "Pose 11, Casual lean.JPEG"
+  },
+  {
+    "id": "pose-12-walking-with-a-handbag",
+    "number": 12,
+    "title": "Walking with a handbag",
+    "category": "standing",
+    "tags": [
+      "urban",
+      "travel",
+      "casual"
+    ],
+    "original": "assets/original/pose-12-walking-with-a-handbag.jpg",
+    "overlay": "assets/overlays/pose-12-walking-with-a-handbag.png",
+    "width": 896,
+    "height": 1200,
+    "source_filename": "Pose 12, Walking with a handbag.JPEG"
+  },
+  {
+    "id": "pose-13-relaxed-sit",
+    "number": 13,
+    "title": "Relaxed sit",
+    "category": "seated",
+    "tags": [
+      "cafe",
+      "home",
+      "casual"
+    ],
+    "original": "assets/original/pose-13-relaxed-sit.jpg",
+    "overlay": "assets/overlays/pose-13-relaxed-sit.png",
+    "width": 848,
+    "height": 1264,
+    "source_filename": "Pose 13, Relaxed sit.JPEG"
+  },
+  {
+    "id": "pose-14-seated-legs-crossed",
+    "number": 14,
+    "title": "Seated legs crossed",
+    "category": "seated",
+    "tags": [
+      "cafe",
+      "formal",
+      "home"
+    ],
+    "original": "assets/original/pose-14-seated-legs-crossed.jpg",
+    "overlay": "assets/overlays/pose-14-seated-legs-crossed.png",
+    "width": 896,
+    "height": 1200,
+    "source_filename": "Pose 14, Seated legs crossed.JPEG"
+  },
+  {
+    "id": "pose-15-lean-back-on-one-hand",
+    "number": 15,
+    "title": "Lean back on one hand",
+    "category": "seated",
+    "tags": [
+      "outdoor",
+      "home",
+      "casual"
+    ],
+    "original": "assets/original/pose-15-lean-back-on-one-hand.jpg",
+    "overlay": "assets/overlays/pose-15-lean-back-on-one-hand.png",
+    "width": 848,
+    "height": 1264,
+    "source_filename": "Pose 15, Lean back on one hand.JPEG"
+  },
+  {
+    "id": "pose-16-chin-on-hand",
+    "number": 16,
+    "title": "Chin on hand",
+    "category": "seated",
+    "tags": [
+      "cafe",
+      "home",
+      "casual"
+    ],
+    "original": "assets/original/pose-16-chin-on-hand.jpg",
+    "overlay": null,
+    "width": 896,
+    "height": 1200,
+    "source_filename": "Pose 16, Chin on hand.JPEG",
+    "ready": false
+  },
+  {
+    "id": "pose-17-hugging-knees",
+    "number": 17,
+    "title": "Hugging knees",
+    "category": "seated",
+    "tags": [
+      "home",
+      "travel",
+      "casual"
+    ],
+    "original": "assets/original/pose-17-hugging-knees.jpg",
+    "overlay": "assets/overlays/pose-17-hugging-knees.png",
+    "width": 848,
+    "height": 1264,
+    "source_filename": "Pose 17, Hugging knees.JPEG"
+  },
+  {
+    "id": "pose-18-side-sit",
+    "number": 18,
+    "title": "Side sit",
+    "category": "seated",
+    "tags": [
+      "home",
+      "outdoor",
+      "casual"
+    ],
+    "original": "assets/original/pose-18-side-sit.jpg",
+    "overlay": "assets/overlays/pose-18-side-sit.png",
+    "width": 896,
+    "height": 1200,
+    "source_filename": "Pose 18, Side sit.JPEG"
+  },
+  {
+    "id": "pose-19-relaxed-lounge",
+    "number": 19,
+    "title": "Relaxed lounge",
+    "category": "seated",
+    "tags": [
+      "home",
+      "travel",
+      "casual"
+    ],
+    "original": "assets/original/pose-19-relaxed-lounge.jpg",
+    "overlay": "assets/overlays/pose-19-relaxed-lounge.png",
+    "width": 848,
+    "height": 1264,
+    "source_filename": "Pose 19, Relaxed lounge.JPEG"
+  },
+  {
+    "id": "pose-20-cross-legged-sit",
+    "number": 20,
+    "title": "Cross-legged sit",
+    "category": "seated",
+    "tags": [
+      "home",
+      "outdoor",
+      "casual"
+    ],
+    "original": "assets/original/pose-20-cross-legged-sit.jpg",
+    "overlay": "assets/overlays/pose-20-cross-legged-sit.png",
+    "width": 896,
+    "height": 1200,
+    "source_filename": "Pose 20, Cross-legged sit.JPEG"
+  },
+  {
+    "id": "pose-21-soft-portrait",
+    "number": 21,
+    "title": "Soft portrait",
+    "category": "half-body",
+    "tags": [
+      "formal",
+      "cafe",
+      "portrait"
+    ],
+    "original": "assets/original/pose-21-soft-portrait.jpg",
+    "overlay": "assets/overlays/pose-21-soft-portrait.png",
+    "width": 848,
+    "height": 1264,
+    "source_filename": "Pose 21, Soft portrait.JPEG"
+  },
+  {
+    "id": "pose-22-chin-on-hand",
+    "number": 22,
+    "title": "Chin on hand",
+    "category": "half-body",
+    "tags": [
+      "cafe",
+      "home",
+      "portrait"
+    ],
+    "original": "assets/original/pose-22-chin-on-hand.jpg",
+    "overlay": "assets/overlays/pose-22-chin-on-hand.png",
+    "width": 896,
+    "height": 1200,
+    "source_filename": "Pose 22, Chin on hand.JPEG"
+  },
+  {
+    "id": "pose-23-hair-tuck",
+    "number": 23,
+    "title": "Hair tuck",
+    "category": "half-body",
+    "tags": [
+      "casual",
+      "cafe",
+      "portrait"
+    ],
+    "original": "assets/original/pose-23-hair-tuck.jpg",
+    "overlay": "assets/overlays/pose-23-hair-tuck.png",
+    "width": 848,
+    "height": 1264,
+    "source_filename": "Pose 23, Hair tuck.JPEG"
+  },
+  {
+    "id": "pose-24-shoulder-glance",
+    "number": 24,
+    "title": "Shoulder glance",
+    "category": "half-body",
+    "tags": [
+      "travel",
+      "outdoor",
+      "portrait"
+    ],
+    "original": "assets/original/pose-24-shoulder-glance.jpg",
+    "overlay": "assets/overlays/pose-24-shoulder-glance.png",
+    "width": 896,
+    "height": 1200,
+    "source_filename": "Pose 24, Shoulder glance.JPEG"
+  },
+  {
+    "id": "pose-25-hand-on-collarbone",
+    "number": 25,
+    "title": "Hand on collarbone",
+    "category": "half-body",
+    "tags": [
+      "formal",
+      "portrait",
+      "party"
+    ],
+    "original": "assets/original/pose-25-hand-on-collarbone.jpg",
+    "overlay": "assets/overlays/pose-25-hand-on-collarbone.png",
+    "width": 848,
+    "height": 1264,
+    "source_filename": "Pose 25, Hand on collarbone.JPEG"
+  },
+  {
+    "id": "extra-cheek-rest-selfie",
+    "number": null,
+    "title": "Cheek-rest selfie",
+    "category": "selfie",
+    "tags": [
+      "selfie",
+      "portrait",
+      "cafe"
+    ],
+    "original": "assets/original/extra-cheek-rest-selfie.jpg",
+    "overlay": null,
+    "width": 864,
+    "height": 1152,
+    "source_filename": "e0d4554b-3024-47ca-bb41-69a0bf7efea1.JPG",
+    "ready": false
+  },
+  {
+    "id": "extra-hair-touch-close-up",
+    "number": null,
+    "title": "Hair touch close-up",
+    "category": "selfie",
+    "tags": [
+      "selfie",
+      "portrait",
+      "casual"
+    ],
+    "original": "assets/original/extra-hair-touch-close-up.jpg",
+    "overlay": "assets/overlays/extra-hair-touch-close-up.png",
+    "width": 832,
+    "height": 1248,
+    "source_filename": "1f47ccd1-bc67-4b0b-96cf-00bc04e37714.JPG"
+  },
+  {
+    "id": "extra-hands-behind-head",
+    "number": null,
+    "title": "Hands behind head",
+    "category": "half-body",
+    "tags": [
+      "portrait",
+      "party",
+      "casual"
+    ],
+    "original": "assets/original/extra-hands-behind-head.jpg",
+    "overlay": "assets/overlays/extra-hands-behind-head.png",
+    "width": 832,
+    "height": 1248,
+    "source_filename": "ac640d1d-4ccb-4802-b57e-42b032827206.JPG"
+  },
+  {
+    "id": "extra-mirror-phone-selfie",
+    "number": null,
+    "title": "Mirror phone selfie",
+    "category": "selfie",
+    "tags": [
+      "selfie",
+      "home"
+    ],
+    "original": "assets/original/extra-mirror-phone-selfie.jpg",
+    "overlay": "assets/overlays/extra-mirror-phone-selfie.png",
+    "width": 864,
+    "height": 1152,
+    "source_filename": "c70d2c28-c9f0-490f-8840-43a563ba5005.JPG"
+  },
+  {
+    "id": "extra-peace-sign-selfie",
+    "number": null,
+    "title": "Peace sign selfie",
+    "category": "selfie",
+    "tags": [
+      "selfie",
+      "travel",
+      "casual"
+    ],
+    "original": "assets/original/extra-peace-sign-selfie.jpg",
+    "overlay": "assets/overlays/extra-peace-sign-selfie.png",
+    "width": 832,
+    "height": 1248,
+    "source_filename": "20b95a5f-b450-4b6e-b262-005143b7491c.JPG"
+  }
+]
