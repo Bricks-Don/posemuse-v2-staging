@@ -64,7 +64,8 @@ async function startCamera(){
       },
       audio:false
     });
-    const video=$("#cameraVideo");video.srcObject=stream;await video.play();
+    const video=$("#cameraVideo");video.muted=true;video.playsInline=true;video.srcObject=stream;await video.play();
+    if(!video.videoWidth){throw new Error("Camera frames not ready");}
     mirrored=facing==="user";mirrorDeliberate=false;$("#cameraVideo").classList.toggle("mirrored",mirrored);
     fitOverlayToVideo();
     const track=stream.getVideoTracks()[0];
@@ -327,6 +328,8 @@ function setAdjustOpen(open,{focus=true}={}){
 }
 function closeCamera(){
   if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
+  const v=$("#cameraVideo");
+  if(v){try{v.pause();}catch(err){}try{v.srcObject=null;}catch(err){}}
   if(timerInterval)clearInterval(timerInterval);
   if(cueFadeTimer)clearTimeout(cueFadeTimer);
   $("#poseCue").classList.remove("fade-out");
