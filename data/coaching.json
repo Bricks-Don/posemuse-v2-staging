@@ -1,0 +1,362 @@
+{
+  "pose-01-soft-contrapposto-stand": {
+    "cues": [
+      "Put your weight on one leg.",
+      "Let the other knee soften and turn out slightly.",
+      "Relax your shoulders and let one hand rest near your hip."
+    ],
+    "photographer": [
+      "Shoot from chest height, not looking down.",
+      "Stand about 2 metres away and keep the full body in frame.",
+      "Use soft light from a window or open shade."
+    ]
+  },
+  "pose-02-hand-on-hip": {
+    "cues": [
+      "Plant one hand on your hip with a soft wrist.",
+      "Drop the opposite shoulder slightly.",
+      "Look just past the camera, not straight into it."
+    ],
+    "photographer": [
+      "Keep the phone level with your chest.",
+      "Leave a little space above the head.",
+      "Check that the elbow does not hide the waistline."
+    ]
+  },
+  "pose-03-over-the-shoulder-glance": {
+    "cues": [
+      "Turn your body away from the camera.",
+      "Look back over one shoulder.",
+      "Keep your chin level and shoulders relaxed."
+    ],
+    "photographer": [
+      "Stand slightly behind the subject's shoulder line.",
+      "Use a simple background so the face stands out.",
+      "Tap the face to focus before shooting."
+    ]
+  },
+  "pose-04-hand-in-hair": {
+    "cues": [
+      "Lift one hand to your hair with a light touch.",
+      "Keep the elbow open, not pressed to your face.",
+      "Soften your mouth and breathe out."
+    ],
+    "photographer": [
+      "Shoot from slightly above eye level.",
+      "Keep the hand from covering the eyes.",
+      "Use a plain wall or sky behind the head."
+    ]
+  },
+  "pose-05-walking-stride": {
+    "cues": [
+      "Take a small step forward, not a long stride.",
+      "Let your arms swing naturally.",
+      "Look ahead and keep your chin level."
+    ],
+    "photographer": [
+      "Stand at the end of the path and shoot at chest height.",
+      "Take several shots in a row.",
+      "Leave space in front of the walking direction."
+    ]
+  },
+  "pose-06-legs-crossed-stand": {
+    "cues": [
+      "Cross one leg lightly in front of the other.",
+      "Keep your weight on the back leg.",
+      "Let your hands relax at your sides."
+    ],
+    "photographer": [
+      "Frame from the waist up if the background is busy.",
+      "Keep the phone straight, not tilted.",
+      "Shoot from slightly below chest height for longer legs."
+    ]
+  },
+  "pose-07-joyful-arms-up": {
+    "cues": [
+      "Raise your arms wide, not stiff.",
+      "Open your chest and smile with your eyes.",
+      "Keep your weight even on both feet."
+    ],
+    "photographer": [
+      "Step back so the hands stay in frame.",
+      "Shoot from chest height or slightly lower.",
+      "Use a bright, open background."
+    ]
+  },
+  "pose-08-hands-in-pockets": {
+    "cues": [
+      "Slide your hands into your pockets loosely.",
+      "Pull your shoulders back and down.",
+      "Put your weight on one leg."
+    ],
+    "photographer": [
+      "Keep the full body in frame.",
+      "Shoot from waist height.",
+      "Use a clean street or wall behind the subject."
+    ]
+  },
+  "pose-09-hold-the-dress": {
+    "cues": [
+      "Hold the dress lightly with both hands.",
+      "Lift the fabric just a little.",
+      "Look down or to the side, then smile."
+    ],
+    "photographer": [
+      "Shoot from chest height.",
+      "Leave room for the dress in the frame.",
+      "Use soft light so the fabric detail shows."
+    ]
+  },
+  "pose-10-side-profile-stand": {
+    "cues": [
+      "Turn fully to the side.",
+      "Lengthen your neck and look straight ahead.",
+      "Let your arms rest softly."
+    ],
+    "photographer": [
+      "Stand directly to the side of the subject.",
+      "Keep the phone level with the shoulder.",
+      "Use a simple background with contrast."
+    ]
+  },
+  "pose-11-casual-lean": {
+    "cues": [
+      "Lean one shoulder lightly against a wall.",
+      "Cross one ankle over the other.",
+      "Keep your hands relaxed, not clenched."
+    ],
+    "photographer": [
+      "Shoot from chest height.",
+      "Keep the wall line straight in the frame.",
+      "Leave a little space on the side you are leaning toward."
+    ]
+  },
+  "pose-12-walking-with-a-handbag": {
+    "cues": [
+      "Hold the bag loosely in one hand.",
+      "Take a small step and let the bag swing slightly.",
+      "Look ahead with a soft expression."
+    ],
+    "photographer": [
+      "Shoot from waist height.",
+      "Keep the bag and feet in frame.",
+      "Use a path or street with a clean background."
+    ]
+  },
+  "pose-13-relaxed-sit": {
+    "cues": [
+      "Sit near the front of the chair.",
+      "Let your shoulders drop.",
+      "Rest your hands loosely on your lap."
+    ],
+    "photographer": [
+      "Shoot from chest height.",
+      "Do not shoot down at the subject.",
+      "Keep the chair and feet in frame."
+    ]
+  },
+  "pose-14-seated-legs-crossed": {
+    "cues": [
+      "Cross your legs at the knee.",
+      "Keep your back tall but not stiff.",
+      "Rest one hand on the top knee."
+    ],
+    "photographer": [
+      "Shoot from chest height.",
+      "Keep the phone level.",
+      "Leave space around the knees so the pose reads clearly."
+    ]
+  },
+  "pose-15-lean-back-on-one-hand": {
+    "cues": [
+      "Lean back onto one hand.",
+      "Open your chest and relax your neck.",
+      "Bend one knee softly."
+    ],
+    "photographer": [
+      "Shoot from chest height.",
+      "Step back so the supporting hand is in frame.",
+      "Use soft light from the side."
+    ]
+  },
+  "pose-16-chin-on-hand": {
+    "cues": [
+      "Rest your chin lightly on your hand.",
+      "Keep your fingers relaxed.",
+      "Look slightly down and soften your eyes."
+    ],
+    "photographer": [
+      "Shoot from eye level.",
+      "Keep the hand from hiding the whole face.",
+      "Use a plain background."
+    ]
+  },
+  "pose-17-hugging-knees": {
+    "cues": [
+      "Hug your knees loosely.",
+      "Rest your chin near your knees.",
+      "Relax your shoulders."
+    ],
+    "photographer": [
+      "Shoot from chest height.",
+      "Step back so the feet are in frame.",
+      "Use soft, even light."
+    ]
+  },
+  "pose-18-side-sit": {
+    "cues": [
+      "Sit with both legs to one side.",
+      "Support yourself with one hand.",
+      "Turn your chest slightly toward the camera."
+    ],
+    "photographer": [
+      "Shoot from chest height.",
+      "Keep the full body in frame.",
+      "Use a clean floor or ground behind the subject."
+    ]
+  },
+  "pose-19-relaxed-lounge": {
+    "cues": [
+      "Recline comfortably on one elbow.",
+      "Let your legs relax to one side.",
+      "Keep your face soft and chin level."
+    ],
+    "photographer": [
+      "Shoot from slightly above the subject.",
+      "Keep the whole body in frame.",
+      "Use a simple background."
+    ]
+  },
+  "pose-20-cross-legged-sit": {
+    "cues": [
+      "Sit cross-legged with a tall back.",
+      "Rest your hands on your knees.",
+      "Relax your face and shoulders."
+    ],
+    "photographer": [
+      "Shoot from chest height.",
+      "Keep the phone level.",
+      "Leave space around the knees."
+    ]
+  },
+  "pose-21-soft-portrait": {
+    "cues": [
+      "Turn your face slightly toward the light.",
+      "Relax your mouth and jaw.",
+      "Keep your shoulders down."
+    ],
+    "photographer": [
+      "Shoot from eye level.",
+      "Use a soft window or open shade.",
+      "Tap the eyes to focus."
+    ]
+  },
+  "pose-22-chin-on-hand": {
+    "cues": [
+      "Rest your chin on your hand gently.",
+      "Keep your elbow supported.",
+      "Look into the lens with soft eyes."
+    ],
+    "photographer": [
+      "Shoot from eye level.",
+      "Keep the hand from covering the cheek.",
+      "Use a clean background."
+    ]
+  },
+  "pose-23-hair-tuck": {
+    "cues": [
+      "Tuck a small section of hair behind your ear.",
+      "Keep your elbow low and relaxed.",
+      "Look slightly away, then back."
+    ],
+    "photographer": [
+      "Shoot from eye level.",
+      "Keep the hand and face in frame.",
+      "Use soft light from the front."
+    ]
+  },
+  "pose-24-shoulder-glance": {
+    "cues": [
+      "Turn your shoulder toward the camera.",
+      "Look back over the shoulder.",
+      "Keep your chin level."
+    ],
+    "photographer": [
+      "Stand slightly to the side.",
+      "Shoot from shoulder height.",
+      "Use a background with depth."
+    ]
+  },
+  "pose-25-hand-on-collarbone": {
+    "cues": [
+      "Rest one hand lightly on your collarbone.",
+      "Keep your fingers soft.",
+      "Lengthen your neck and relax your shoulders."
+    ],
+    "photographer": [
+      "Shoot from eye level.",
+      "Keep the hand and face in frame.",
+      "Use soft light and a simple background."
+    ]
+  },
+  "extra-cheek-rest-selfie": {
+    "cues": [
+      "Rest your cheek lightly on your hand.",
+      "Keep your eyes soft.",
+      "Hold the phone slightly above eye level."
+    ],
+    "photographer": [
+      "Use the front camera at arm's length.",
+      "Face a window for soft light.",
+      "Keep the background simple."
+    ]
+  },
+  "extra-hair-touch-close-up": {
+    "cues": [
+      "Touch your hair lightly near the temple.",
+      "Keep your elbow open.",
+      "Look into the lens with a soft smile."
+    ],
+    "photographer": [
+      "Hold the phone at eye level.",
+      "Move closer for a head-and-shoulders frame.",
+      "Use soft front light."
+    ]
+  },
+  "extra-hands-behind-head": {
+    "cues": [
+      "Link your hands behind your head.",
+      "Open your elbows wide.",
+      "Keep your chin level and smile."
+    ],
+    "photographer": [
+      "Shoot from chest height.",
+      "Step back so the elbows are in frame.",
+      "Use a clean background."
+    ]
+  },
+  "extra-mirror-phone-selfie": {
+    "cues": [
+      "Hold the phone at chest height.",
+      "Look at the phone screen, not the mirror.",
+      "Relax your shoulders and smile."
+    ],
+    "photographer": [
+      "Clean the mirror first.",
+      "Stand where the light hits your face.",
+      "Keep the phone steady."
+    ]
+  },
+  "extra-peace-sign-selfie": {
+    "cues": [
+      "Hold the peace sign near your face, not over it.",
+      "Keep your elbow relaxed.",
+      "Smile with your eyes."
+    ],
+    "photographer": [
+      "Hold the phone slightly above eye level.",
+      "Face the light.",
+      "Keep the background simple."
+    ]
+  }
+}

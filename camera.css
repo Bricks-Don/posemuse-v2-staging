@@ -1,0 +1,294 @@
+/* PoseMuse camera v2
+   Native-style 3:4 preview with the controls outside the camera frame.
+   Loaded after style.css so it can replace the older full-screen camera rules. */
+
+.camera-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  grid-template-rows: auto 1fr auto auto;
+  overflow: hidden;
+  background: #080808;
+  color: #fff;
+}
+
+.camera-top {
+  position: relative;
+  inset: auto;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: max(10px, env(safe-area-inset-top)) 16px 8px;
+  background: #080808;
+  z-index: 4;
+}
+
+.camera-top .pose-label {
+  flex: 1;
+  max-width: 65%;
+  margin: 0 auto;
+}
+
+.camera-stage {
+  position: relative;
+  inset: auto;
+  flex: 0 0 auto;
+  width: min(100%, calc((100vh - 260px) * 0.75));
+  width: min(100%, calc((100dvh - 260px) * 0.75));
+  max-width: 480px;
+  aspect-ratio: 3 / 4;
+  margin: 0 auto;
+  align-self: center;
+  justify-self: center;
+  overflow: hidden;
+  background: #000;
+  border-left: 0;
+  border-right: 0;
+}
+
+.camera-stage video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /* Show the whole camera frame. Never crop it to fill the screen. */
+  object-fit: contain;
+  background: #000;
+}
+
+.camera-stage video.mirrored {
+  transform: scaleX(-1);
+}
+
+.camera-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, .32), transparent 24%, transparent 66%, rgba(0, 0, 0, .48));
+  pointer-events: none;
+  z-index: 1;
+}
+
+#poseOverlay {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  height: calc(var(--video-content-height, 100%) * 0.78);
+  max-width: calc(var(--video-content-width, 100%) * 0.88);
+  width: auto;
+  object-fit: contain;
+  transform: translate(-50%, -50%);
+  opacity: .45;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+  filter: drop-shadow(0 2px 3px #0002);
+  transition: opacity .12s;
+  z-index: 2;
+}
+
+.camera-status {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #fff;
+  background: #171715b0;
+  padding: 7px 12px;
+  border-radius: 20px;
+  font-size: 11px;
+  line-height: 1.35;
+  white-space: normal;
+  max-width: 92%;
+  text-align: center;
+  backdrop-filter: blur(10px);
+  z-index: 3;
+}
+
+.pose-cue {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #171715d9;
+  color: #fff;
+  font-size: 11px;
+  line-height: 1.45;
+  text-align: center;
+  backdrop-filter: blur(10px);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.pose-cue:empty {
+  display: none;
+}
+
+.camera-tools {
+  position: relative;
+  inset: auto;
+  transform: none;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 10px 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: #080808;
+}
+
+.camera-tools::-webkit-scrollbar {
+  display: none;
+}
+
+.tool-btn {
+  width: 50px;
+  height: 48px;
+  flex: 0 0 auto;
+  border: 1px solid #ffffff24;
+  border-radius: 14px;
+  background: #171715a8;
+  color: #fff;
+  backdrop-filter: blur(10px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+}
+
+.tool-btn span {
+  font-size: 19px;
+  line-height: 1;
+}
+
+.tool-btn small {
+  font-size: 9px;
+  line-height: 1.1;
+}
+
+.camera-bottom {
+  position: relative;
+  inset: auto;
+  flex: 0 0 auto;
+  padding: 6px 22px calc(10px + env(safe-area-inset-bottom));
+  background: #080808;
+  border-top: 1px solid #ffffff18;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  z-index: 4;
+}
+
+.overlay-panel {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(88px + env(safe-area-inset-bottom));
+  z-index: 6;
+  padding: 12px 14px;
+  border: 1px solid #ffffff2a;
+  border-radius: 16px;
+  background: #171715f2;
+  color: #fff;
+  backdrop-filter: blur(14px);
+  box-shadow: 0 10px 30px #0008;
+}
+
+.overlay-panel.hidden {
+  display: none !important;
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.panel-head strong {
+  font-size: 12px;
+  letter-spacing: .02em;
+}
+
+.panel-head button {
+  border: 0;
+  background: #ffffff1a;
+  color: #fff;
+  border-radius: 16px;
+  padding: 5px 10px;
+  font-size: 11px;
+}
+
+.show-controls {
+  display: none;
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 1px solid #ffffff40;
+  background: #171715c9;
+  color: #fff;
+  border-radius: 18px;
+  padding: 8px 12px;
+  font-size: 11px;
+  backdrop-filter: blur(10px);
+  z-index: 5;
+}
+
+.camera-screen.controls-hidden .camera-top,
+.camera-screen.controls-hidden .camera-tools,
+.camera-screen.controls-hidden .camera-bottom .bottom-action {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.camera-screen.controls-hidden .overlay-panel,
+.camera-screen.controls-hidden .camera-status,
+.camera-screen.controls-hidden .pose-cue {
+  display: none !important;
+}
+
+.camera-screen.controls-hidden .camera-bottom {
+  justify-content: center;
+  border-top: 0;
+  background: transparent;
+}
+
+.camera-screen.controls-hidden .show-controls {
+  display: flex;
+}
+
+/* Pose coach content inside the info modal. */
+.coach-copy {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.coach-copy strong {
+  display: block;
+  margin: 13px 0 4px;
+  color: var(--ink);
+  font-size: 11px;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+
+.coach-copy ul {
+  margin: 0 0 8px;
+  padding-left: 18px;
+}
+
+.coach-copy li {
+  margin: 2px 0;
+}

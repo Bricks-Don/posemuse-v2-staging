@@ -2,7 +2,7 @@ import { clampOverlay, filterPoses, resolveSavedMirror } from "./core.js";
 
 const $ = (s) => document.querySelector(s);
 const grid = $("#poseGrid");
-let poses = [], activeCategory = "all", activeLocation = "all", selectedPose = null;
+let poses = [], coaching = {}, activeCategory = "all", activeLocation = "all", selectedPose = null;
 let stream = null, facing = "environment", mirrored = false, mirrorDeliberate = false, timerSeconds = 0, timerInterval = null;
 let overlayOffsetX = 0, overlayOffsetY = 0, activePointers = new Map(), pinchStartDistance = 0, pinchStartScale = 1, dragStart = null;
 const favoritesKey = "posemuse-v2-favorites";
@@ -28,6 +28,9 @@ async function openCamera(p){
   $("#cameraPoseTitle").textContent=p.title;
   $("#cameraPoseNumber").textContent=p.number ? `POSE ${String(p.number).padStart(2,"0")} / 30` : "POSEMUSE ORIGINAL";
   $("#favoriteCameraBtn").textContent=favorites.has(p.id)?"♥":"♡";
+  $("#poseCue").textContent=coachCue(p);
+  setControlsHidden(false,{focus:false});
+  setAdjustOpen(false,{focus:false});
   resetControls();
   await startCamera();
 }
@@ -35,9 +38,18 @@ async function startCamera(){
   if(!navigator.mediaDevices?.getUserMedia){$("#cameraStatus").textContent="Camera access isn't supported in this browser.";return;}
   try{
     if(stream) stream.getTracks().forEach(t=>t.stop());
-    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:1920}},audio:false});
+    stream=await navigator.mediaDevices.getUserMedia({
+      video:{
+        facingMode:{ideal:facing},
+        width:{ideal:1440},
+        height:{ideal:1920},
+        aspectRatio:{ideal:3/4}
+      },
+      audio:false
+    });
     const video=$("#cameraVideo");video.srcObject=stream;await video.play();
     mirrored=facing==="user";mirrorDeliberate=false;$("#cameraVideo").classList.toggle("mirrored",mirrored);
+    fitOverlayToVideo();
     $("#cameraStatus").textContent="Line yourself up with the mannequin";
   }catch(err){
     const name=err?.name||"";
@@ -49,16 +61,55 @@ async function startCamera(){
     $("#cameraStatus").textContent=message;
   }
 }
+function fitOverlayToVideo(){
+  const stage=$("#cameraStage"), video=$("#cameraVideo");
+  if(!stage||!video||!video.videoWidth||!video.videoHeight) return;
+  const stageWidth=stage.clientWidth, stageHeight=stage.clientHeight;
+  if(!stageWidth||!stageHeight) return;
+  const scale=Math.min(stageWidth/video.videoWidth,stageHeight/video.videoHeight);
+  stage.style.setProperty("--video-content-width",`${video.videoWidth*scale}px`);
+  stage.style.setProperty("--video-content-height",`${video.videoHeight*scale}px`);
+}
+function coachCue(p){
+  const c=coaching[p.id]||{};
+  return (c.cues||[]).slice(0,2).join(" · ");
+}
+function escapeHtml(value){
+  return String(value).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+}
+function coachHtml(p){
+  const c=coaching[p.id]||{};
+  const cues=(c.cues||[]).filter(Boolean);
+  const photographer=(c.photographer||[]).filter(Boolean);
+  let html="";
+  if(cues.length) html+=`<strong>How to pose</strong><ul>${cues.map(x=>`<li>${escapeHtml(x)}</li>`).join("")}</ul>`;
+  if(photographer.length) html+=`<strong>For the photographer</strong><ul>${photographer.map(x=>`<li>${escapeHtml(x)}</li>`).join("")}</ul>`;
+  return html||"Use the mannequin as a visual reference. Adjust its size and position to suit your framing.";
+}
+function setControlsHidden(hidden,{focus=true}={}){
+  $("#cameraScreen").classList.toggle("controls-hidden",hidden);
+  $("#hideControlsBtn").setAttribute("aria-expanded",String(!hidden));
+  if(!focus) return;
+  if(hidden) $("#showControlsBtn").focus(); else $("#hideControlsBtn").focus();
+}
+function setAdjustOpen(open,{focus=true}={}){
+  $("#overlayPanel").classList.toggle("hidden",!open);
+  $("#adjustBtn").setAttribute("aria-expanded",String(open));
+  if(!focus) return;
+  if(open) $("#opacityRange").focus(); else $("#adjustBtn").focus();
+}
 function closeCamera(){
   if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
   if(timerInterval)clearInterval(timerInterval);
+  setControlsHidden(false,{focus:false});
+  setAdjustOpen(false,{focus:false});
   $("#cameraScreen").classList.add("hidden");$("#homeScreen").classList.remove("hidden");
 }
 function resetControls(){
   $("#opacityRange").value=45;$("#scaleRange").value=100;$("#rotationRange").value=0;
   $("#opacityValue").textContent="45%";$("#scaleValue").textContent="100%";$("#rotationValue").textContent="0°";
   overlayOffsetX=0;overlayOffsetY=0;activePointers.clear();
-  $("#poseOverlay").style.height="78%";$("#poseOverlay").style.width="auto";$("#poseOverlay").style.clipPath="none";
+  $("#poseOverlay").style.height="";$("#poseOverlay").style.width="";$("#poseOverlay").style.clipPath="none";
   $("#poseOverlay").style.transform="translate(calc(-50% + 0px),calc(-50% + 0px)) scale(1) rotate(0deg)";
   mirrored=false;mirrorDeliberate=false;$("#cameraVideo").classList.remove("mirrored");$("#mirrorBtn").setAttribute("aria-pressed","false");
 }
@@ -72,11 +123,11 @@ function updateOverlay(){
   $("#poseOverlay").style.clipPath="none";
 }
 function capturePhoto(){
-  const video=$("#cameraVideo"), stage=$("#cameraStage");
+  const video=$("#cameraVideo");
   if(!video.videoWidth){toast("Camera isn't ready yet.");return;}
-  const canvas=document.createElement("canvas"), rect=stage.getBoundingClientRect();
-  const ratio=video.videoWidth/rect.width;
-  canvas.width=video.videoWidth;canvas.height=Math.round(rect.height*ratio);
+  // Save the full camera frame at its real size. Do not stretch it to the screen shape.
+  const canvas=document.createElement("canvas");
+  canvas.width=video.videoWidth;canvas.height=video.videoHeight;
   const ctx=canvas.getContext("2d");
   const doMirror=resolveSavedMirror({ mirrored, mirrorDeliberate });
   if(doMirror){ctx.translate(canvas.width,0);ctx.scale(-1,1);}
@@ -139,13 +190,28 @@ $("#opacityRange").addEventListener("input",updateOverlay);$("#scaleRange").addE
 $("#switchCameraBtn").addEventListener("click",async()=>{facing=facing==="environment"?"user":"environment";await startCamera();});
 $("#mirrorBtn").addEventListener("click",e=>{mirrored=!mirrored;mirrorDeliberate=true;$("#cameraVideo").classList.toggle("mirrored",mirrored);e.currentTarget.setAttribute("aria-pressed",String(mirrored));toast(mirrored?"Preview mirrored":"Preview normal");});
 $("#resetBtn").addEventListener("click",()=>{resetControls();toast("Overlay adjustments reset");});
+$("#adjustBtn").addEventListener("click",()=>setAdjustOpen($("#overlayPanel").classList.contains("hidden")));
+$("#closeAdjustBtn").addEventListener("click",()=>setAdjustOpen(false));
+$("#hideControlsBtn").addEventListener("click",()=>{setControlsHidden(true);toast("Controls hidden. Tap Show controls to bring them back.");});
+$("#showControlsBtn").addEventListener("click",()=>{setControlsHidden(false);toast("Controls shown");});
 $("#timerBtn").addEventListener("click",startTimer);
 $("#captureBtn").addEventListener("click",runCapture);
 $("#downloadBtn").addEventListener("click",capturePhoto);
 $("#favoriteCameraBtn").addEventListener("click",()=>{if(!selectedPose)return;favorites.has(selectedPose.id)?favorites.delete(selectedPose.id):favorites.add(selectedPose.id);saveFavorites();$("#favoriteCameraBtn").textContent=favorites.has(selectedPose.id)?"♥":"♡";render();});
-function showInfo(){if(!selectedPose)return;$("#infoTitle").textContent=selectedPose.title;$("#infoModal").classList.remove("hidden");$("#closeInfo").focus();}
+$("#cameraVideo").addEventListener("loadedmetadata",fitOverlayToVideo);
+window.addEventListener("resize",fitOverlayToVideo);
+window.addEventListener("orientationchange",fitOverlayToVideo);
+function showInfo(){if(!selectedPose)return;$("#infoTitle").textContent=selectedPose.title;$("#infoText").innerHTML=coachHtml(selectedPose);$("#infoModal").classList.remove("hidden");$("#closeInfo").focus();}
 function hideInfo(){$("#infoModal").classList.add("hidden");$("#infoBtn").focus();}
 $("#infoBtn").addEventListener("click",showInfo);
 $("#closeInfo").addEventListener("click",hideInfo);$("#gotItBtn").addEventListener("click",hideInfo);
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#infoModal").classList.contains("hidden"))hideInfo();});
-fetch("data/poses.json").then(r=>{if(!r.ok)throw new Error("Could not load pose library");return r.json();}).then(data=>{poses=data;render();}).catch(()=>{grid.innerHTML='<p class="load-error" role="alert">Pose library could not load. Please refresh the page.</p>';});
+document.addEventListener("keydown",e=>{
+  if(e.key!=="Escape")return;
+  if(!$("#infoModal").classList.contains("hidden")){hideInfo();return;}
+  if(!$("#overlayPanel").classList.contains("hidden")){setAdjustOpen(false);return;}
+  if($("#cameraScreen").classList.contains("controls-hidden"))setControlsHidden(false);
+});
+Promise.all([
+  fetch("data/poses.json").then(r=>{if(!r.ok)throw new Error("Could not load pose library");return r.json();}),
+  fetch("data/coaching.json").then(r=>r.ok?r.json():{}).catch(()=>({}))
+]).then(([data,coachData])=>{poses=data;coaching=coachData;render();}).catch(()=>{grid.innerHTML='<p class="load-error" role="alert">Pose library could not load. Please refresh the page.</p>';});

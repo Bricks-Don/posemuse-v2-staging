@@ -7,6 +7,7 @@
   <link rel="icon" href="data:,">
   <title>PoseMuse — Find your pose</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="camera.css">
 </head>
 <body>
   <header class="topbar">
@@ -51,43 +52,48 @@
   </main>
 
   <section id="cameraScreen" class="camera-screen hidden" aria-label="Camera pose guide">
+    <div class="camera-top">
+      <button class="round-btn" id="backBtn" aria-label="Back to poses">‹</button>
+      <div class="pose-label"><small id="cameraPoseNumber">POSE</small><strong id="cameraPoseTitle">Pose name</strong></div>
+      <button class="round-btn" id="favoriteCameraBtn" aria-label="Save pose">♡</button>
+    </div>
     <div class="camera-stage" id="cameraStage">
       <video id="cameraVideo" autoplay playsinline muted></video>
       <div class="camera-shade"></div>
       <img id="poseOverlay" alt="Selected mannequin pose guide">
-      <div class="camera-top">
-        <button class="round-btn" id="backBtn" aria-label="Back to poses">‹</button>
-        <div class="pose-label"><small id="cameraPoseNumber">POSE</small><strong id="cameraPoseTitle">Pose name</strong></div>
-        <button class="round-btn" id="favoriteCameraBtn" aria-label="Save pose">♡</button>
-      </div>
       <div class="camera-status" id="cameraStatus" role="status" aria-live="polite">Allow camera access to begin</div>
-      <div class="camera-tools">
-        <button class="tool-btn" id="switchCameraBtn"><span>↻</span><small>Flip</small></button>
-        <button class="tool-btn" id="timerBtn"><span>◷</span><small id="timerLabel">Timer</small></button>
-        <button class="tool-btn" id="mirrorBtn" aria-pressed="false"><span>⇋</span><small>Mirror</small></button>
-        <button class="tool-btn" id="resetBtn"><span>⟲</span><small>Reset</small></button>
-      </div>
-      <div class="overlay-panel">
-        <div class="slider-line"><label for="opacityRange">Overlay opacity</label><output id="opacityValue">45%</output></div>
-        <input id="opacityRange" type="range" min="20" max="80" value="45">
-        <div class="slider-line compact"><label for="scaleRange">Mannequin size</label><output id="scaleValue">100%</output></div>
-        <input id="scaleRange" type="range" min="65" max="140" value="100">
-        <details class="advanced-controls">
-          <summary>More adjustments</summary>
-          <div class="slider-line compact"><label for="rotationRange">Straighten</label><output id="rotationValue">0°</output></div>
-          <input id="rotationRange" type="range" min="-10" max="10" value="0">
-        </details>
-      </div>
-      <div class="camera-bottom">
-        <button class="bottom-action" id="infoBtn"><span>ⓘ</span><small>Pose info</small></button>
-        <button class="shutter" id="captureBtn" aria-label="Take photo"><span></span></button>
-        <button class="bottom-action" id="downloadBtn"><span>↓</span><small>Save photo</small></button>
-      </div>
+      <p class="pose-cue" id="poseCue" aria-live="polite"></p>
+    </div>
+    <div class="camera-tools" id="cameraTools">
+      <button class="tool-btn" id="switchCameraBtn"><span>↻</span><small>Flip</small></button>
+      <button class="tool-btn" id="timerBtn"><span>◷</span><small id="timerLabel">Timer</small></button>
+      <button class="tool-btn" id="mirrorBtn" aria-pressed="false"><span>⇋</span><small>Mirror</small></button>
+      <button class="tool-btn" id="resetBtn"><span>⟲</span><small>Reset</small></button>
+      <button class="tool-btn" id="adjustBtn" aria-label="Adjust mannequin overlay" aria-expanded="false" aria-controls="overlayPanel"><span>☰</span><small>Adjust</small></button>
+      <button class="tool-btn" id="hideControlsBtn" aria-label="Hide camera controls" aria-expanded="true" aria-controls="cameraScreen"><span>⤢</span><small>Hide</small></button>
+    </div>
+    <div class="overlay-panel hidden" id="overlayPanel">
+      <div class="panel-head"><strong>Overlay adjustments</strong><button id="closeAdjustBtn" aria-label="Close overlay adjustments">Done</button></div>
+      <div class="slider-line"><label for="opacityRange">Overlay opacity</label><output id="opacityValue">45%</output></div>
+      <input id="opacityRange" type="range" min="20" max="80" value="45">
+      <div class="slider-line compact"><label for="scaleRange">Mannequin size</label><output id="scaleValue">100%</output></div>
+      <input id="scaleRange" type="range" min="65" max="140" value="100">
+      <details class="advanced-controls">
+        <summary>More adjustments</summary>
+        <div class="slider-line compact"><label for="rotationRange">Straighten</label><output id="rotationValue">0°</output></div>
+        <input id="rotationRange" type="range" min="-10" max="10" value="0">
+      </details>
+    </div>
+    <div class="camera-bottom" id="cameraBottom">
+      <button class="bottom-action" id="infoBtn"><span>ⓘ</span><small>Pose coach</small></button>
+      <button class="shutter" id="captureBtn" aria-label="Take photo"><span></span></button>
+      <button class="bottom-action" id="downloadBtn"><span>↓</span><small>Save photo</small></button>
+      <button class="show-controls" id="showControlsBtn" aria-label="Show camera controls">Show controls</button>
     </div>
   </section>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <div class="modal hidden" id="infoModal" role="dialog" aria-modal="true" aria-labelledby="infoTitle"><div class="modal-card"><button class="modal-close" id="closeInfo" aria-label="Close pose info">×</button><p class="eyebrow">POSE NOTE</p><h3 id="infoTitle"></h3><p id="infoText">Use the mannequin as a visual reference. Adjust its size and position to suit your framing.</p><button class="primary-btn" id="gotItBtn">Got it</button></div></div>
+  <div class="modal hidden" id="infoModal" role="dialog" aria-modal="true" aria-labelledby="infoTitle"><div class="modal-card"><button class="modal-close" id="closeInfo" aria-label="Close pose coach">×</button><p class="eyebrow">POSE COACH</p><h3 id="infoTitle"></h3><div id="infoText" class="coach-copy">Use the mannequin as a visual reference. Adjust its size and position to suit your framing.</div><button class="primary-btn" id="gotItBtn">Got it</button></div></div>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>
