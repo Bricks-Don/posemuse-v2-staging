@@ -3,7 +3,7 @@ import { clampOverlay, filterPoses, resolveSavedMirror } from "./core.js";
 const $ = (s) => document.querySelector(s);
 const grid = $("#poseGrid");
 let poses = [], coaching = {}, activeCategory = "all", activeLocation = "all", selectedPose = null;
-let stream = null, facing = "environment", mirrored = false, mirrorDeliberate = false, timerSeconds = 0, timerInterval = null;
+let stream = null, facing = "environment", mirrored = false, mirrorDeliberate = false, timerSeconds = 0, timerInterval = null, cueFadeTimer = null;
 let overlayOffsetX = 0, overlayOffsetY = 0, activePointers = new Map(), pinchStartDistance = 0, pinchStartScale = 1, dragStart = null;
 const favoritesKey = "posemuse-v2-favorites";
 let favorites = new Set(JSON.parse(localStorage.getItem(favoritesKey) || "[]"));
@@ -28,7 +28,7 @@ async function openCamera(p){
   $("#cameraPoseTitle").textContent=p.title;
   $("#cameraPoseNumber").textContent=p.number ? `POSE ${String(p.number).padStart(2,"0")} / 30` : "POSEMUSE ORIGINAL";
   $("#favoriteCameraBtn").textContent=favorites.has(p.id)?"♥":"♡";
-  $("#poseCue").textContent=coachCue(p);
+  showPoseCue(coachCue(p));
   setControlsHidden(false,{focus:false});
   setAdjustOpen(false,{focus:false});
   resetControls();
@@ -41,16 +41,19 @@ async function startCamera(){
     stream=await navigator.mediaDevices.getUserMedia({
       video:{
         facingMode:{ideal:facing},
-        width:{ideal:1440},
-        height:{ideal:1920},
-        aspectRatio:{ideal:3/4}
+        width:{ideal:1920},
+        height:{ideal:1440},
+        aspectRatio:{ideal:4/3},
+        frameRate:{ideal:30}
       },
       audio:false
     });
     const video=$("#cameraVideo");video.srcObject=stream;await video.play();
     mirrored=facing==="user";mirrorDeliberate=false;$("#cameraVideo").classList.toggle("mirrored",mirrored);
     fitOverlayToVideo();
-    $("#cameraStatus").textContent="Line yourself up with the mannequin";
+    const track=stream.getVideoTracks()[0];
+    console.info("PoseMuse camera",`${video.videoWidth}x${video.videoHeight}`,track?.getSettings?.());
+    $("#cameraStatus").textContent="";
   }catch(err){
     const name=err?.name||"";
     let message="Couldn't open the camera. Check permission and try again.";
@@ -66,13 +69,21 @@ function fitOverlayToVideo(){
   if(!stage||!video||!video.videoWidth||!video.videoHeight) return;
   const stageWidth=stage.clientWidth, stageHeight=stage.clientHeight;
   if(!stageWidth||!stageHeight) return;
-  const scale=Math.min(stageWidth/video.videoWidth,stageHeight/video.videoHeight);
-  stage.style.setProperty("--video-content-width",`${video.videoWidth*scale}px`);
-  stage.style.setProperty("--video-content-height",`${video.videoHeight*scale}px`);
+  // The camera picture is displayed with object-fit: cover, so it always fills
+  // the whole stage. The mannequin is sized against that visible area.
+  stage.style.setProperty("--video-content-width",`${stageWidth}px`);
+  stage.style.setProperty("--video-content-height",`${stageHeight}px`);
 }
 function coachCue(p){
   const c=coaching[p.id]||{};
-  return (c.cues||[]).slice(0,2).join(" · ");
+  return (c.cues||[])[0]||"";
+}
+function showPoseCue(text){
+  const cue=$("#poseCue");
+  cue.textContent=text;
+  cue.classList.remove("fade-out");
+  if(cueFadeTimer)clearTimeout(cueFadeTimer);
+  if(text) cueFadeTimer=setTimeout(()=>cue.classList.add("fade-out"),4000);
 }
 function escapeHtml(value){
   return String(value).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
@@ -101,8 +112,11 @@ function setAdjustOpen(open,{focus=true}={}){
 function closeCamera(){
   if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
   if(timerInterval)clearInterval(timerInterval);
+  if(cueFadeTimer)clearTimeout(cueFadeTimer);
+  $("#poseCue").classList.remove("fade-out");
   setControlsHidden(false,{focus:false});
   setAdjustOpen(false,{focus:false});
+  closeDebugPanel();
   $("#cameraScreen").classList.add("hidden");$("#homeScreen").classList.remove("hidden");
 }
 function resetControls(){
@@ -125,13 +139,20 @@ function updateOverlay(){
 function capturePhoto(){
   const video=$("#cameraVideo");
   if(!video.videoWidth){toast("Camera isn't ready yet.");return;}
-  // Save the full camera frame at its real size. Do not stretch it to the screen shape.
+  // Save exactly what the preview shows: crop the camera frame to the same
+  // tall shape as the on-screen preview, the way the native Camera app does.
+  const vw=video.videoWidth, vh=video.videoHeight;
+  const stage=$("#cameraStage");
+  const displayAspect=(stage&&stage.clientWidth&&stage.clientHeight)?stage.clientWidth/stage.clientHeight:3/4;
+  let sw=vw, sh=vh, sx=0, sy=0;
+  if(vw/vh>displayAspect){sw=Math.round(vh*displayAspect);sx=Math.round((vw-sw)/2);}
+  else{sh=Math.round(vw/displayAspect);sy=Math.round((vh-sh)/2);}
   const canvas=document.createElement("canvas");
-  canvas.width=video.videoWidth;canvas.height=video.videoHeight;
+  canvas.width=sw;canvas.height=sh;
   const ctx=canvas.getContext("2d");
   const doMirror=resolveSavedMirror({ mirrored, mirrorDeliberate });
   if(doMirror){ctx.translate(canvas.width,0);ctx.scale(-1,1);}
-  ctx.drawImage(video,0,0,canvas.width,canvas.height);
+  ctx.drawImage(video,sx,sy,sw,sh,0,0,sw,sh);
   canvas.toBlob(blob=>{
     if(!blob){toast("Couldn't prepare the photo.");return;}
     const url=URL.createObjectURL(blob),a=document.createElement("a");
@@ -149,7 +170,73 @@ function runCapture(){
   if(!delay){capturePhoto();return;}
   let remaining=delay;$("#cameraStatus").textContent=`Photo in ${remaining}…`;
   if(timerInterval)clearInterval(timerInterval);
-  timerInterval=setInterval(()=>{remaining--;if(remaining<=0){clearInterval(timerInterval);$("#cameraStatus").textContent="Line yourself up with the mannequin";capturePhoto();}else $("#cameraStatus").textContent=`Photo in ${remaining}…`;},1000);
+  timerInterval=setInterval(()=>{remaining--;if(remaining<=0){clearInterval(timerInterval);$("#cameraStatus").textContent="";capturePhoto();}else $("#cameraStatus").textContent=`Photo in ${remaining}…`;},1000);
+}
+
+// Hidden diagnostics. Triple-tap the pose name on the camera screen.
+let debugTaps=0, debugTapTimer=null;
+function describeTrack(){
+  if(!stream) return {label:"no stream",settings:{},capabilities:{}};
+  const track=stream.getVideoTracks()[0];
+  if(!track) return {label:"no video track",settings:{},capabilities:{}};
+  let settings={},capabilities={};
+  try{settings=track.getSettings?.()||{};}catch(err){settings={error:String(err)};}
+  try{capabilities=track.getCapabilities?.()||{};}catch(err){capabilities={};}
+  return {label:track.label||"",settings,capabilities};
+}
+function buildDebugInfo(){
+  const video=$("#cameraVideo"),stage=$("#cameraStage"),overlay=$("#poseOverlay");
+  const vr=video.getBoundingClientRect(),sr=stage.getBoundingClientRect(),or=overlay.getBoundingClientRect();
+  const track=describeTrack();
+  const lines=[
+    `URL: ${location.href}`,
+    `Viewport: ${innerWidth} x ${innerHeight} @${devicePixelRatio}x`,
+    `Screen: ${screen.width} x ${screen.height} · orientation=${screen.orientation?.type||"?"}`,
+    ``,
+    `VIDEO pixels: ${video.videoWidth} x ${video.videoHeight}`,
+    `VIDEO box: ${Math.round(vr.width)} x ${Math.round(vr.height)}`,
+    `VIDEO object-fit: ${getComputedStyle(video).objectFit}`,
+    `VIDEO readyState: ${video.readyState}`,
+    ``,
+    `STAGE box: ${Math.round(sr.width)} x ${Math.round(sr.height)} (ratio ${(sr.width/sr.height).toFixed(3)})`,
+    `STAGE aspect-ratio: ${getComputedStyle(stage).aspectRatio}`,
+    `OVERLAY box: ${Math.round(or.width)} x ${Math.round(or.height)}`,
+    ``,
+    `TRACK label: ${track.label||"?"}`,
+    `TRACK settings: ${JSON.stringify(track.settings)}`,
+    `TRACK capabilities: ${JSON.stringify(track.capabilities)}`,
+    ``,
+    `UA: ${navigator.userAgent}`
+  ];
+  return lines.join("\n");
+}
+function openDebugPanel(){
+  $("#debugText").textContent=buildDebugInfo();
+  $("#debugPanel").classList.remove("hidden");
+}
+function closeDebugPanel(){
+  $("#debugPanel").classList.add("hidden");
+  $("#cameraPoseTitle").focus?.();
+}
+function registerDebugTap(){
+  debugTaps++;
+  clearTimeout(debugTapTimer);
+  debugTapTimer=setTimeout(()=>{debugTaps=0;},800);
+  if(debugTaps>=3){debugTaps=0;clearTimeout(debugTapTimer);openDebugPanel();}
+}
+async function copyDebugInfo(){
+  const text=$("#debugText").textContent;
+  try{
+    await navigator.clipboard.writeText(text);
+    toast("Debug info copied. Paste it in chat.");
+  }catch(err){
+    const area=document.createElement("textarea");
+    area.value=text;area.style.position="fixed";area.style.opacity="0";
+    document.body.appendChild(area);area.select();
+    try{document.execCommand("copy");toast("Debug info copied. Paste it in chat.");}
+    catch(_){toast("Couldn't copy automatically. Select the text and copy it.");}
+    area.remove();
+  }
 }
 
 // Drag with one finger/mouse; pinch with two fingers to resize the mannequin.
@@ -188,7 +275,7 @@ $("#locationFilter").addEventListener("change",e=>{activeLocation=e.target.value
 $("#backBtn").addEventListener("click",closeCamera);
 $("#opacityRange").addEventListener("input",updateOverlay);$("#scaleRange").addEventListener("input",updateOverlay);$("#rotationRange").addEventListener("input",updateOverlay);
 $("#switchCameraBtn").addEventListener("click",async()=>{facing=facing==="environment"?"user":"environment";await startCamera();});
-$("#mirrorBtn").addEventListener("click",e=>{mirrored=!mirrored;mirrorDeliberate=true;$("#cameraVideo").classList.toggle("mirrored",mirrored);e.currentTarget.setAttribute("aria-pressed",String(mirrored));toast(mirrored?"Preview mirrored":"Preview normal");});
+$("#mirrorBtn").addEventListener("click",e=>{mirrored=!mirrored;mirrorDeliberate=true;$("#cameraVideo").classList.toggle("mirrored",mirrored);e.currentTarget.setAttribute("aria-pressed",String(mirrored));toast(mirrored?"View flipped (mirror)":"View normal");});
 $("#resetBtn").addEventListener("click",()=>{resetControls();toast("Overlay adjustments reset");});
 $("#adjustBtn").addEventListener("click",()=>setAdjustOpen($("#overlayPanel").classList.contains("hidden")));
 $("#closeAdjustBtn").addEventListener("click",()=>setAdjustOpen(false));
@@ -201,12 +288,16 @@ $("#favoriteCameraBtn").addEventListener("click",()=>{if(!selectedPose)return;fa
 $("#cameraVideo").addEventListener("loadedmetadata",fitOverlayToVideo);
 window.addEventListener("resize",fitOverlayToVideo);
 window.addEventListener("orientationchange",fitOverlayToVideo);
+$(".camera-top .pose-label").addEventListener("click",registerDebugTap);
+$("#closeDebugBtn").addEventListener("click",closeDebugPanel);
+$("#copyDebugBtn").addEventListener("click",copyDebugInfo);
 function showInfo(){if(!selectedPose)return;$("#infoTitle").textContent=selectedPose.title;$("#infoText").innerHTML=coachHtml(selectedPose);$("#infoModal").classList.remove("hidden");$("#closeInfo").focus();}
 function hideInfo(){$("#infoModal").classList.add("hidden");$("#infoBtn").focus();}
 $("#infoBtn").addEventListener("click",showInfo);
 $("#closeInfo").addEventListener("click",hideInfo);$("#gotItBtn").addEventListener("click",hideInfo);
 document.addEventListener("keydown",e=>{
   if(e.key!=="Escape")return;
+  if(!$("#debugPanel").classList.contains("hidden")){closeDebugPanel();return;}
   if(!$("#infoModal").classList.contains("hidden")){hideInfo();return;}
   if(!$("#overlayPanel").classList.contains("hidden")){setAdjustOpen(false);return;}
   if($("#cameraScreen").classList.contains("controls-hidden"))setControlsHidden(false);

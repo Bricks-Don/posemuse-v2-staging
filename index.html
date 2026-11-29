@@ -65,9 +65,9 @@
       <p class="pose-cue" id="poseCue" aria-live="polite"></p>
     </div>
     <div class="camera-tools" id="cameraTools">
-      <button class="tool-btn" id="switchCameraBtn"><span>↻</span><small>Flip</small></button>
+      <button class="tool-btn wide" id="switchCameraBtn" aria-label="Switch between selfie and back camera"><span>↻</span><small>Selfie /<br>Back cam</small></button>
       <button class="tool-btn" id="timerBtn"><span>◷</span><small id="timerLabel">Timer</small></button>
-      <button class="tool-btn" id="mirrorBtn" aria-pressed="false"><span>⇋</span><small>Mirror</small></button>
+      <button class="tool-btn" id="mirrorBtn" aria-pressed="false" aria-label="Flip the camera view"><span>⇋</span><small>Flip pose</small></button>
       <button class="tool-btn" id="resetBtn"><span>⟲</span><small>Reset</small></button>
       <button class="tool-btn" id="adjustBtn" aria-label="Adjust mannequin overlay" aria-expanded="false" aria-controls="overlayPanel"><span>☰</span><small>Adjust</small></button>
       <button class="tool-btn" id="hideControlsBtn" aria-label="Hide camera controls" aria-expanded="true" aria-controls="cameraScreen"><span>⤢</span><small>Hide</small></button>
@@ -89,6 +89,11 @@
       <button class="shutter" id="captureBtn" aria-label="Take photo"><span></span></button>
       <button class="bottom-action" id="downloadBtn"><span>↓</span><small>Save photo</small></button>
       <button class="show-controls" id="showControlsBtn" aria-label="Show camera controls">Show controls</button>
+    </div>
+    <div class="debug-panel hidden" id="debugPanel" role="dialog" aria-modal="true" aria-labelledby="debugTitle">
+      <div class="panel-head"><strong id="debugTitle">Camera debug</strong><button id="closeDebugBtn" aria-label="Close camera debug">Close</button></div>
+      <pre class="debug-text" id="debugText"></pre>
+      <div class="debug-actions"><button class="primary-btn" id="copyDebugBtn">Copy debug info</button></div>
     </div>
   </section>
 
