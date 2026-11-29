@@ -60,11 +60,14 @@
     <div class="camera-stage" id="cameraStage">
       <video id="cameraVideo" autoplay playsinline muted></video>
       <div class="camera-shade"></div>
+      <canvas id="poseCanvas" class="pose-canvas" aria-hidden="true"></canvas>
       <img id="poseOverlay" alt="Selected mannequin pose guide">
       <div class="camera-status" id="cameraStatus" role="status" aria-live="polite">Allow camera access to begin</div>
       <p class="pose-cue" id="poseCue" aria-live="polite"></p>
+      <p class="smart-hint" id="smartHint" aria-live="polite"></p>
     </div>
     <div class="camera-tools" id="cameraTools">
+      <button class="tool-btn" id="fitBtn" aria-label="Fit the mannequin to your body"><span>⌖</span><small>Fit me</small></button>
       <button class="tool-btn wide" id="switchCameraBtn" aria-label="Switch between selfie and back camera"><span>↻</span><small>Selfie /<br>Back cam</small></button>
       <button class="tool-btn" id="timerBtn"><span>◷</span><small id="timerLabel">Timer</small></button>
       <button class="tool-btn" id="mirrorBtn" aria-pressed="false" aria-label="Flip the camera view"><span>⇋</span><small>Flip pose</small></button>
@@ -83,6 +86,11 @@
         <div class="slider-line compact"><label for="rotationRange">Straighten</label><output id="rotationValue">0°</output></div>
         <input id="rotationRange" type="range" min="-10" max="10" value="0">
       </details>
+      <div class="smart-toggles">
+        <label><input type="checkbox" id="guideToggle" checked> Body guide</label>
+        <label><input type="checkbox" id="hintsToggle" checked> Framing tips</label>
+        <label><input type="checkbox" id="liteToggle"> Lite mode</label>
+      </div>
     </div>
     <div class="camera-bottom" id="cameraBottom">
       <button class="bottom-action" id="infoBtn"><span>ⓘ</span><small>Pose coach</small></button>

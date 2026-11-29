@@ -1,10 +1,25 @@
 import { clampOverlay, filterPoses, resolveSavedMirror } from "./core.js";
+import {
+  loadPoseDetector,
+  smoothLandmarks,
+  visible,
+  computeSnap,
+  framingHint,
+  videoCropRect,
+  mapToStage,
+  POSE_CONNECTIONS,
+} from "./pose.js";
 
 const $ = (s) => document.querySelector(s);
 const grid = $("#poseGrid");
 let poses = [], coaching = {}, activeCategory = "all", activeLocation = "all", selectedPose = null;
 let stream = null, facing = "environment", mirrored = false, mirrorDeliberate = false, timerSeconds = 0, timerInterval = null, cueFadeTimer = null;
 let overlayOffsetX = 0, overlayOffsetY = 0, activePointers = new Map(), pinchStartDistance = 0, pinchStartScale = 1, dragStart = null;
+let poseDetector = null, poseLoopToken = 0, poseLandmarks = null, poseSmooth = null, poseStats = { avgMs: 0 };
+let poseLoadFailed = false;
+let guideOn = true, hintsOn = true, liteMode = false;
+let hintShown = null, hintSince = 0, hintClearSince = 0;
+const overlayBoundsCache = new Map();
 const favoritesKey = "posemuse-v2-favorites";
 let favorites = new Set(JSON.parse(localStorage.getItem(favoritesKey) || "[]"));
 const categoryNames = {standing:"Standing",seated:"Seated","half-body":"Half body",selfie:"Selfie"};
@@ -36,6 +51,7 @@ async function openCamera(p){
 }
 async function startCamera(){
   if(!navigator.mediaDevices?.getUserMedia){$("#cameraStatus").textContent="Camera access isn't supported in this browser.";return;}
+  stopPoseLoop();
   try{
     if(stream) stream.getTracks().forEach(t=>t.stop());
     stream=await navigator.mediaDevices.getUserMedia({
@@ -54,6 +70,7 @@ async function startCamera(){
     const track=stream.getVideoTracks()[0];
     console.info("PoseMuse camera",`${video.videoWidth}x${video.videoHeight}`,track?.getSettings?.());
     $("#cameraStatus").textContent="";
+    startPoseLoop();
   }catch(err){
     const name=err?.name||"";
     let message="Couldn't open the camera. Check permission and try again.";
@@ -74,6 +91,205 @@ function fitOverlayToVideo(){
   stage.style.setProperty("--video-content-width",`${stageWidth}px`);
   stage.style.setProperty("--video-content-height",`${stageHeight}px`);
 }
+
+/* ---- Phase 2: on-device body guide ---- */
+
+function poseCanvasSize(){
+  const canvas=$("#poseCanvas"), stage=$("#cameraStage");
+  if(!canvas||!stage) return null;
+  const width=stage.clientWidth, height=stage.clientHeight;
+  if(!width||!height) return null;
+  const dpr=Math.min(window.devicePixelRatio||1,2);
+  const pixelWidth=Math.round(width*dpr), pixelHeight=Math.round(height*dpr);
+  if(canvas.width!==pixelWidth||canvas.height!==pixelHeight){
+    canvas.width=pixelWidth;canvas.height=pixelHeight;
+  }
+  const ctx=canvas.getContext("2d");
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  return {ctx,width,height};
+}
+
+function clearPoseCanvas(){
+  const size=poseCanvasSize();
+  if(size) size.ctx.clearRect(0,0,size.width,size.height);
+}
+
+function drawPose(landmarks){
+  const size=poseCanvasSize();
+  if(!size) return;
+  const {ctx,width,height}=size;
+  ctx.clearRect(0,0,width,height);
+  if(!guideOn||!landmarks) return;
+  const video=$("#cameraVideo");
+  if(!video.videoWidth) return;
+  const rect=videoCropRect(video.videoWidth,video.videoHeight,width,height);
+  const points=landmarks.map(p=>mapToStage(p,rect,mirrored));
+  ctx.lineWidth=2;
+  ctx.strokeStyle="rgba(126,240,176,.38)";
+  ctx.fillStyle="rgba(126,240,176,.55)";
+  for(const [a,b] of POSE_CONNECTIONS){
+    if(!visible(landmarks[a])||!visible(landmarks[b])) continue;
+    ctx.beginPath();ctx.moveTo(points[a].x,points[a].y);ctx.lineTo(points[b].x,points[b].y);ctx.stroke();
+  }
+  for(let i=11;i<=28;i++){
+    if(!visible(landmarks[i])) continue;
+    ctx.beginPath();ctx.arc(points[i].x,points[i].y,2.6,0,Math.PI*2);ctx.fill();
+  }
+}
+
+function showSmartHint(text){
+  const el=$("#smartHint");
+  if(el.textContent!==text) el.textContent=text;
+  el.classList.add("show");
+}
+
+function hideSmartHint(){
+  $("#smartHint").classList.remove("show");
+}
+
+function updateFramingHint(landmarks,now){
+  if(!hintsOn){hideSmartHint();return;}
+  const hint=landmarks?framingHint(landmarks):null;
+  if(hint){
+    hintClearSince=0;
+    if(hintShown!==hint){hintShown=hint;hintSince=now;}
+    if(now-hintSince>=700) showSmartHint(hint);
+  }else{
+    if(hintShown&&!hintClearSince) hintClearSince=now;
+    if(hintClearSince&&now-hintClearSince>=500){hintShown=null;hintClearSince=0;hideSmartHint();}
+  }
+}
+
+function stopPoseLoop(){
+  poseLoopToken++;
+  poseLandmarks=null;poseSmooth=null;
+  clearPoseCanvas();
+  hideSmartHint();
+}
+
+async function startPoseLoop(){
+  const token=++poseLoopToken;
+  poseLandmarks=null;poseSmooth=null;hintShown=null;hintSince=0;hintClearSince=0;
+  hideSmartHint();
+  clearPoseCanvas();
+  if(!poseDetector){
+    $("#cameraStatus").textContent="Getting body guide ready…";
+    try{
+      poseDetector=await loadPoseDetector();
+      poseLoadFailed=false;
+    }catch(err){
+      poseDetector=null;
+      poseLoadFailed=true;
+      if(token===poseLoopToken) $("#cameraStatus").textContent="";
+      toast("Body guide unavailable. Camera still works.");
+      return;
+    }
+    if(token!==poseLoopToken) return;
+    $("#cameraStatus").textContent="";
+  }
+  runPoseLoop(token);
+}
+
+function runPoseLoop(token){
+  const video=$("#cameraVideo");
+  if(!video||!poseDetector) return;
+  const input=document.createElement("canvas");
+  const inputWidth=256;
+  input.width=inputWidth;
+  input.height=Math.max(1,Math.round(inputWidth*(video.videoHeight||3)/(video.videoWidth||4)));
+  const inputCtx=input.getContext("2d",{willReadFrequently:true});
+  let last=0;
+  let everyMs=liteMode?160:100;
+  const schedule=(cb)=>setTimeout(()=>cb(performance.now()),30);
+  const tick=()=>{
+    if(token!==poseLoopToken) return;
+    schedule((now)=>{
+      if(token!==poseLoopToken) return;
+      const minEvery=liteMode?160:100;
+      if(everyMs<minEvery) everyMs=minEvery;
+      if(video.videoWidth&&now-last>=everyMs){
+        last=now;
+        try{
+          inputCtx.drawImage(video,0,0,input.width,input.height);
+          const t0=performance.now();
+          const result=poseDetector.detectForVideo(input,t0);
+          const ms=performance.now()-t0;
+          poseStats.avgMs=poseStats.avgMs*0.75+ms*0.25;
+          if(poseStats.avgMs>60) everyMs=Math.min(220,everyMs+10);
+          else if(poseStats.avgMs<35) everyMs=Math.max(liteMode?160:100,everyMs-5);
+          const raw=result?.landmarks?.[0]||null;
+          poseSmooth=raw?smoothLandmarks(raw,poseSmooth,{alpha:0.45}):null;
+          poseLandmarks=poseSmooth;
+          drawPose(poseLandmarks);
+          updateFramingHint(poseLandmarks,now);
+        }catch(err){
+          // A single bad frame must never stop the camera.
+        }
+      }
+      tick();
+    });
+  };
+  tick();
+}
+
+async function overlayBodyBounds(){
+  const img=$("#poseOverlay");
+  if(!img||!img.naturalWidth||!img.naturalHeight) return null;
+  const key=img.src;
+  if(overlayBoundsCache.has(key)) return overlayBoundsCache.get(key);
+  const width=96, height=Math.max(1,Math.round(width*img.naturalHeight/img.naturalWidth));
+  const canvas=document.createElement("canvas");
+  canvas.width=width;canvas.height=height;
+  const ctx=canvas.getContext("2d",{willReadFrequently:true});
+  ctx.drawImage(img,0,0,width,height);
+  let data;
+  try{data=ctx.getImageData(0,0,width,height).data;}catch(err){return null;}
+  let minX=width,minY=height,maxX=0,maxY=0;
+  for(let y=0;y<height;y++){
+    for(let x=0;x<width;x++){
+      if(data[(y*width+x)*4+3]>16){
+        if(x<minX)minX=x;
+        if(x>maxX)maxX=x;
+        if(y<minY)minY=y;
+        if(y>maxY)maxY=y;
+      }
+    }
+  }
+  if(maxX<minX||maxY<minY) return null;
+  const bounds={top:minY/height,bottom:maxY/height,left:minX/width,right:maxX/width};
+  overlayBoundsCache.set(key,bounds);
+  return bounds;
+}
+
+async function fitMannequinToBody(){
+  if(poseLoadFailed){toast("Body guide isn't available in this browser. Camera still works.");return;}
+  if(!poseLandmarks){toast("Stand in view so I can see your head and feet.");return;}
+  const snap=computeSnap(poseLandmarks);
+  if(!snap){toast("Stand back so I can see your head and feet.");return;}
+  const stage=$("#cameraStage"), video=$("#cameraVideo");
+  const stageWidth=stage.clientWidth, stageHeight=stage.clientHeight;
+  if(!stageWidth||!stageHeight||!video.videoWidth){toast("Camera isn't ready yet.");return;}
+  const rect=videoCropRect(video.videoWidth,video.videoHeight,stageWidth,stageHeight);
+  const top=mapToStage({x:snap.cx,y:snap.top},rect,mirrored);
+  const bottom=mapToStage({x:snap.cx,y:snap.bottom},rect,mirrored);
+  const personHeight=bottom.y-top.y;
+  if(personHeight<40){toast("Step closer so I can fit the pose.");return;}
+  const bounds=await overlayBodyBounds();
+  const bodyFraction=bounds?Math.max(0.2,bounds.bottom-bounds.top):1;
+  const baseHeight=stageHeight*0.78;
+  const scale=Math.max(65,Math.min(140,Math.round((personHeight/(baseHeight*bodyFraction))*100)));
+  $("#scaleRange").value=scale;
+  const overlayHeight=baseHeight*scale/100;
+  const img=$("#poseOverlay");
+  const overlayWidth=overlayHeight*(img.naturalWidth/img.naturalHeight);
+  const bodyCenterX=bounds?(bounds.left+bounds.right)/2:0.5;
+  const bodyBottom=bounds?bounds.bottom:1;
+  overlayOffsetX=Math.round(bottom.x-stageWidth/2-overlayWidth*(bodyCenterX-0.5));
+  overlayOffsetY=Math.round(bottom.y-stageHeight/2-overlayHeight*(bodyBottom-0.5));
+  updateOverlay();
+  toast("Mannequin fitted to you.");
+}
+
 function coachCue(p){
   const c=coaching[p.id]||{};
   return (c.cues||[])[0]||"";
@@ -114,6 +330,7 @@ function closeCamera(){
   if(timerInterval)clearInterval(timerInterval);
   if(cueFadeTimer)clearTimeout(cueFadeTimer);
   $("#poseCue").classList.remove("fade-out");
+  stopPoseLoop();
   setControlsHidden(false,{focus:false});
   setAdjustOpen(false,{focus:false});
   closeDebugPanel();
@@ -201,6 +418,9 @@ function buildDebugInfo(){
     `STAGE box: ${Math.round(sr.width)} x ${Math.round(sr.height)} (ratio ${(sr.width/sr.height).toFixed(3)})`,
     `STAGE aspect-ratio: ${getComputedStyle(stage).aspectRatio}`,
     `OVERLAY box: ${Math.round(or.width)} x ${Math.round(or.height)}`,
+    `BODY detected: ${poseLandmarks ? "yes" : "no"}`,
+    `BODY inference avg: ${poseStats.avgMs.toFixed(1)} ms`,
+    `BODY guide/hints/lite: ${guideOn}/${hintsOn}/${liteMode}`,
     ``,
     `TRACK label: ${track.label||"?"}`,
     `TRACK settings: ${JSON.stringify(track.settings)}`,
@@ -277,6 +497,10 @@ $("#opacityRange").addEventListener("input",updateOverlay);$("#scaleRange").addE
 $("#switchCameraBtn").addEventListener("click",async()=>{facing=facing==="environment"?"user":"environment";await startCamera();});
 $("#mirrorBtn").addEventListener("click",e=>{mirrored=!mirrored;mirrorDeliberate=true;$("#cameraVideo").classList.toggle("mirrored",mirrored);e.currentTarget.setAttribute("aria-pressed",String(mirrored));toast(mirrored?"View flipped (mirror)":"View normal");});
 $("#resetBtn").addEventListener("click",()=>{resetControls();toast("Overlay adjustments reset");});
+$("#fitBtn").addEventListener("click",fitMannequinToBody);
+$("#guideToggle").addEventListener("change",e=>{guideOn=e.target.checked;if(!guideOn)clearPoseCanvas();else drawPose(poseLandmarks);});
+$("#hintsToggle").addEventListener("change",e=>{hintsOn=e.target.checked;if(!hintsOn)hideSmartHint();});
+$("#liteToggle").addEventListener("change",e=>{liteMode=e.target.checked;});
 $("#adjustBtn").addEventListener("click",()=>setAdjustOpen($("#overlayPanel").classList.contains("hidden")));
 $("#closeAdjustBtn").addEventListener("click",()=>setAdjustOpen(false));
 $("#hideControlsBtn").addEventListener("click",()=>{setControlsHidden(true);toast("Controls hidden. Tap Show controls to bring them back.");});
