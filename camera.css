@@ -270,7 +270,7 @@
 .scan-text.on { opacity: 1; }
 .scan-status {
   position: absolute;
-  top: 140px;
+  bottom: 64px;
   left: 50%;
   transform: translateX(-50%);
   color: #fff;
@@ -288,12 +288,12 @@
 .scan-status.hidden { display: none; }
 .scan-controls {
   position: absolute;
-  top: 185px;
+  bottom: 12px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
   gap: 8px;
-  z-index: 5;
+  z-index: 6;
 }
 .scan-controls button {
   border: 1px solid #ffffff40;

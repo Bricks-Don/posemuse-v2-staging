@@ -533,9 +533,8 @@ async function startSceneScan(){
   const video=$("#cameraVideo");
   if(!video||!video.videoWidth) return;
   const glow=$("#scanGlow"), text=$("#scanText");
-  if(glow) glow.classList.add("on");
-  if(text) text.textContent="scanning...";
-  if(text) text.classList.add("on");
+  if(glow){glow.classList.remove("hidden");glow.classList.add("on");}
+  if(text){text.textContent="scanning...";text.classList.remove("hidden");text.classList.add("on");}
   try{
     const scene=await scanScene(video,{frames:4,width:120});
     const cycler=createCycler(scene,poses,3);
@@ -549,8 +548,8 @@ async function startSceneScan(){
   }catch(err){
     if(text) text.textContent="Couldn't read the scene, try again";
   }finally{
-    if(glow) glow.classList.remove("on");
-    if(text) text.classList.remove("on");
+    if(glow){glow.classList.remove("on");glow.classList.add("hidden");}
+    if(text){text.classList.remove("on");text.classList.add("hidden");}
   }
 }
 

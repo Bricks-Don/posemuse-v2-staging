@@ -282,11 +282,15 @@ export function averageFrames(list = []) {
     light: new Float32Array(list[0]?.light?.length || STRIP_COUNT),
   };
   for (const f of list) {
-    if (f.vf) for (let i = 0; i < out.vf.length; i++) out.vf[i] += f.vf[i] / n;
-    if (f.hf) for (let i = 0; i < out.hf.length; i++) out.hf[i] += f.hf[i] / n;
-    if (f.clutter) for (let i = 0; i < out.clutter.length; i++) out.clutter[i] += f.clutter[i] / n;
-    if (f.light) for (let i = 0; i < out.light.length; i++) out.light[i] += f.light[i] / n;
+    for (let i = 0; i < out.vf.length; i++) out.vf[i] += f.vf ? f.vf[i] : 0;
+    for (let i = 0; i < out.hf.length; i++) out.hf[i] += f.hf ? f.hf[i] : 0;
+    for (let i = 0; i < out.clutter.length; i++) out.clutter[i] += f.clutter ? f.clutter[i] : 0;
+    for (let i = 0; i < out.light.length; i++) out.light[i] += f.light ? f.light[i] : 0;
   }
+  for (let i = 0; i < out.vf.length; i++) out.vf[i] /= n;
+  for (let i = 0; i < out.hf.length; i++) out.hf[i] /= n;
+  for (let i = 0; i < out.clutter.length; i++) out.clutter[i] /= n;
+  for (let i = 0; i < out.light.length; i++) out.light[i] /= n;
   return out;
 }
 
@@ -345,25 +349,24 @@ export function suggestPlanFor(pose = {}, scene = {}) {
     return { pose, cx: hip.x, bottom, h, flip: false, score: 0.9 * (seat.score ?? 0.9), reason: `sit on the ${seat.label || "seat"}` };
   }
   const strip = pickCleanStrip(scene);
-  const third = Math.min(Math.abs(strip.x - 1 / 3), Math.abs(strip.x - 2 / 3));
-  const score = (1 - strip.clutter) - 0.3 * third - lightPenalty(scene.light?.[strip.s] ?? 0);
+  const score = strip.score;
   const floorY = Math.min(Math.max(scene.floorY ?? 0.8, 0.8), 0.95);
-  return { pose, cx: strip.x, bottom: floorY, h: 0.6, flip: false, score, reason: "clean area, near a third of the frame" };
+  return { pose, cx: strip.x, bottom: floorY, h: 0.6, flip: false, score, reason: "clean area, centred for the pose" };
 }
 
 function stripScore(scene, x) {
   const s = Math.min(STRIP_COUNT - 1, Math.floor(x * STRIP_COUNT));
-  const third = Math.min(Math.abs(x - 1 / 3), Math.abs(x - 2 / 3));
+  const centerDist = Math.abs(x - 0.5);
   const clutter = scene.clutter?.[s] ?? 0;
   const light = scene.light?.[s] ?? 0;
-  return (1 - clutter) - 0.3 * third - lightPenalty(light);
+  return (1 - clutter) - 0.25 * centerDist - lightPenalty(light);
 }
 
-function pickCleanStrip(scene) {
+export function pickCleanStrip(scene) {
   let best = null;
   for (let s = 0; s < STRIP_COUNT; s++) {
     const x = (s + 0.5) / STRIP_COUNT;
-    const score = (1 - (scene.clutter?.[s] ?? 0)) - lightPenalty(scene.light?.[s] ?? 0);
+    const score = (1 - (scene.clutter?.[s] ?? 0)) - lightPenalty(scene.light?.[s] ?? 0) - 0.2 * Math.abs(x - 0.5);
     if (!best || score > best.score) best = { s, x, clutter: scene.clutter?.[s] ?? 0, score };
   }
   return best;
