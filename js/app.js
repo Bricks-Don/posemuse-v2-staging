@@ -892,7 +892,9 @@ $("#switchCameraBtn").addEventListener("click",async()=>{facing=facing==="enviro
 $("#mirrorBtn").addEventListener("click",e=>{mirrored=!mirrored;mirrorDeliberate=true;$("#cameraVideo").classList.toggle("mirrored",mirrored);e.currentTarget.setAttribute("aria-pressed",String(mirrored));toast(mirrored?"View flipped (mirror)":"View normal");});
 $("#resetBtn").addEventListener("click",()=>{resetControls();toast("Overlay adjustments reset");});
 $("#fitBtn").addEventListener("click",fitMannequinToBody);
+$("#scanSceneBtn").classList.add("hidden");
 $("#scanSceneBtn").addEventListener("click",startSceneScan);
+$("#scanInCoachBtn").addEventListener("click",async()=>{ await startSceneScan(); $("#infoModal").classList.add("hidden"); });
 $("#scanCycleBtn").addEventListener("click",cycleScan);
 $("#scanMoreBtn").addEventListener("click",moreScan);
 $("#scanFollowBtn").addEventListener("click",()=>{mannequinMode="snap";const status=$("#scanStatus");if(status)status.textContent="";toast("Follow me — the mannequin follows you again.");});

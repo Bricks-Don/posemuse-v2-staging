@@ -89,7 +89,7 @@
     </div>
     <div class="camera-tools" id="cameraTools">
       <button class="tool-btn" id="fitBtn" aria-label="Fit the mannequin to your body"><span>⌖</span><small>Fit me</small></button>
-      <button class="tool-btn" id="scanSceneBtn" aria-label="Scan the scene for a place and pose"><span>✦</span><small>Scan</small></button>
+      <button class="tool-btn hidden" id="scanSceneBtn" aria-label="Scan the scene for a place and pose"><span>✦</span><small>Scan</small></button>
       <button class="tool-btn hidden" id="seatBtn" aria-pressed="false" aria-label="Seat helper for seated poses"><span>▱</span><small>Seat</small></button>
       <button class="tool-btn wide" id="switchCameraBtn" aria-label="Switch between selfie and back camera"><span>↻</span><small>Selfie /<br>Back cam</small></button>
       <button class="tool-btn" id="timerBtn"><span>◷</span><small id="timerLabel">Timer</small></button>
@@ -130,7 +130,7 @@
   </section>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <div class="modal hidden" id="infoModal" role="dialog" aria-modal="true" aria-labelledby="infoTitle"><div class="modal-card"><button class="modal-close" id="closeInfo" aria-label="Close pose coach">×</button><p class="eyebrow">POSE COACH</p><h3 id="infoTitle"></h3><div id="infoText" class="coach-copy">Use the mannequin as a visual reference. Adjust its size and position to suit your framing.</div><button class="primary-btn" id="gotItBtn">Got it</button></div></div>
+  <div class="modal hidden" id="infoModal" role="dialog" aria-modal="true" aria-labelledby="infoTitle"><div class="modal-card"><button class="modal-close" id="closeInfo" aria-label="Close pose coach">×</button><p class="eyebrow">POSE COACH</p><h3 id="infoTitle"></h3><div id="infoText" class="coach-copy">Use the mannequin as a visual reference. Adjust its size and position to suit your framing.</div><button class="primary-btn" id="scanInCoachBtn">✦ Scan this room for a pose</button><button class="primary-btn" id="gotItBtn">Got it</button></div></div>
   <div class="modal hidden" id="shootModal" role="dialog" aria-modal="true" aria-labelledby="shootTitle"><div class="modal-card"><button class="modal-close" id="closeShoot" aria-label="Close shoot list">×</button><p class="eyebrow">SHOOT LIST</p><h3 id="shootTitle">Your shoot</h3><ol id="shootItems" class="shoot-items"></ol><p id="shootHint" class="shoot-hint">Pick 3–8 poses from the library.</p><button class="primary-btn" id="startShootBtn" disabled>Start shooting</button></div></div>
   <script type="module" src="js/app.js"></script>
 </body>
