@@ -144,6 +144,7 @@ async function openGuideMe(){
   if(!p)return;
   // Guide Me means "read the room first". Do not show a pose before the scan.
   await openCamera(p,{scanFirst:true});
+  toast("Point at the room — scanning in a moment.");
   await new Promise(r=>setTimeout(r,3000));
   const cam=$("#cameraVideo");
   if(cam&&cam.videoWidth) startSceneScan();
