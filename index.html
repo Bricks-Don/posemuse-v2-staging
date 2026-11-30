@@ -78,9 +78,18 @@
       <button class="shoot-next hidden" id="shootNextBtn">Next pose →</button>
       <div class="seat-guide hidden" id="seatGuide" aria-hidden="true"></div>
       <div class="seat-placer hidden" id="seatPlacer" aria-hidden="true"><span>Tap the chair seat</span></div>
+      <div class="scan-glow hidden" id="scanGlow" aria-hidden="true"></div>
+      <div class="scan-text hidden" id="scanText" role="status"></div>
+      <div class="scan-status hidden" id="scanStatus" role="status" aria-live="polite"></div>
+      <div class="scan-controls">
+        <button class="scan-cycle" id="scanCycleBtn" aria-label="Next pose suggestion">1/3</button>
+        <button class="scan-more" id="scanMoreBtn" aria-label="More pose suggestions">✦ More</button>
+        <button class="scan-follow" id="scanFollowBtn" aria-label="Follow me mode">Follow me</button>
+      </div>
     </div>
     <div class="camera-tools" id="cameraTools">
       <button class="tool-btn" id="fitBtn" aria-label="Fit the mannequin to your body"><span>⌖</span><small>Fit me</small></button>
+      <button class="tool-btn" id="scanSceneBtn" aria-label="Scan the scene for a place and pose"><span>✦</span><small>Scan</small></button>
       <button class="tool-btn hidden" id="seatBtn" aria-pressed="false" aria-label="Seat helper for seated poses"><span>▱</span><small>Seat</small></button>
       <button class="tool-btn wide" id="switchCameraBtn" aria-label="Switch between selfie and back camera"><span>↻</span><small>Selfie /<br>Back cam</small></button>
       <button class="tool-btn" id="timerBtn"><span>◷</span><small id="timerLabel">Timer</small></button>

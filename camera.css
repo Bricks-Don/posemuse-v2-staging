@@ -244,6 +244,71 @@
   display: none !important;
 }
 
+/* Scene scan glow + status (Phase 5) */
+.scan-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: inset 0 0 70px 14px rgba(255, 196, 120, 0.55);
+  transition: opacity 0.25s;
+  z-index: 4;
+}
+.scan-glow.on { opacity: 1; animation: scanPulse 1.2s ease-in-out infinite; }
+@keyframes scanPulse { 50% { box-shadow: inset 0 0 90px 22px rgba(255, 196, 120, 0.8); } }
+.scan-text {
+  position: absolute;
+  top: 40%;
+  width: 100%;
+  text-align: center;
+  letter-spacing: 0.08em;
+  opacity: 0;
+  transition: opacity 0.2s;
+  z-index: 5;
+  color: #fff;
+}
+.scan-text.on { opacity: 1; }
+.scan-status {
+  position: absolute;
+  top: 140px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #fff;
+  background: #171715b0;
+  padding: 7px 12px;
+  border-radius: 20px;
+  font-size: 11px;
+  line-height: 1.35;
+  white-space: normal;
+  max-width: 92%;
+  text-align: center;
+  backdrop-filter: blur(10px);
+  z-index: 5;
+}
+.scan-status.hidden { display: none; }
+.scan-controls {
+  position: absolute;
+  top: 185px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  z-index: 5;
+}
+.scan-controls button {
+  border: 1px solid #ffffff40;
+  background: #171715c9;
+  color: #fff;
+  border-radius: 18px;
+  padding: 8px 12px;
+  font-size: 11px;
+  backdrop-filter: blur(10px);
+}
+.scan-follow {
+  border: 1px solid #7ef0b0;
+  color: #7ef0b0;
+}
+
 .camera-tools {
   position: relative;
   inset: auto;

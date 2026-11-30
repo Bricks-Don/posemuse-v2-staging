@@ -13,6 +13,9 @@ import {
   videoCropRect,
   mapToStage,
   POSE_CONNECTIONS,
+  scanScene,
+  suggestPoses,
+  createCycler,
 } from "./pose.js";
 
 const $ = (s) => document.querySelector(s);
@@ -29,6 +32,7 @@ let steadyShutter = false, steadyPauseUntil = 0, steadyCheck = makeSteadyTracker
 let steadyNeedsMove = false, steadyLastHip = null;
 let seatMode = false, seatPlacedY = null;
 const seatHipCache = new Map();
+let scanPlan = null, scanCycler = null, mannequinMode = "snap";
 let hintShown = null, hintSince = 0, hintClearSince = 0;
 const overlayBoundsCache = new Map();
 const favoritesKey = "posemuse-v2-favorites";
@@ -520,6 +524,68 @@ async function fitMannequinToBody(){
   overlayOffsetY=Math.round(bottom.y-stageHeight/2-overlayHeight*(bodyBottom-0.5));
   updateOverlay();
   toast("Mannequin fitted to you.");
+  mannequinMode="snap";
+}
+
+/* ---- Scene scan + Placed mode (Phase 5) ---- */
+
+async function startSceneScan(){
+  const video=$("#cameraVideo");
+  if(!video||!video.videoWidth) return;
+  const glow=$("#scanGlow"), text=$("#scanText");
+  if(glow) glow.classList.add("on");
+  if(text) text.textContent="scanning...";
+  if(text) text.classList.add("on");
+  try{
+    const scene=await scanScene(video,{frames:4,width:120});
+    const cycler=createCycler(scene,poses,3);
+    scanCycler=cycler;
+    const plan=cycler.current();
+    if(!plan){if(text)text.textContent="Couldn't read the scene, try again";return;}
+    applyScanPlan(plan);
+    if(text) text.textContent=`Pose ${cycler.label()}`;
+    const status=$("#scanStatus");
+    if(status){status.textContent=`${plan.pose?.title || "Pose"} — ${plan.reason || ""}`;status.classList.remove("hidden");}
+  }catch(err){
+    if(text) text.textContent="Couldn't read the scene, try again";
+  }finally{
+    if(glow) glow.classList.remove("on");
+    if(text) text.classList.remove("on");
+  }
+}
+
+function applyScanPlan(plan){
+  if(!plan) return;
+  const stage=$("#cameraStage");
+  const stageWidth=stage.clientWidth, stageHeight=stage.clientHeight;
+  if(!stageWidth||!stageHeight) return;
+  const scale=Number($("#scaleRange").value)/100;
+  const overlayHeight=stageHeight*0.78*scale;
+  const feetY=plan.bottom*stageHeight;
+  const topY=feetY - plan.h*stageHeight;
+  const centerY=(topY+feetY)/2;
+  overlayOffsetX=Math.round(plan.cx*stageWidth - stageWidth/2);
+  overlayOffsetY=Math.round(centerY - stageHeight/2);
+  updateOverlay();
+  mannequinMode="placed";
+  scanPlan=plan;
+  return plan;
+}
+
+/* Cycle to the next suggestion, or ask for more. */
+function cycleScan(){
+  if(!scanCycler) return;
+  applyScanPlan(scanCycler.cycle());
+  const status=$("#scanStatus");
+  if(status) status.textContent=`${scanCycler.current().pose?.title || "Pose"} — ${scanCycler.current().reason || ""}`;
+}
+async function moreScan(){
+  if(!scanCycler) return;
+  const plan=scanCycler.more();
+  if(!plan) return;
+  applyScanPlan(plan);
+  const status=$("#scanStatus");
+  if(status) status.textContent=`${plan.pose?.title || "Pose"} — ${plan.reason || ""}`;
 }
 
 /* ---- Optional Seat helper (seated poses only) ---- */
@@ -822,6 +888,10 @@ $("#switchCameraBtn").addEventListener("click",async()=>{facing=facing==="enviro
 $("#mirrorBtn").addEventListener("click",e=>{mirrored=!mirrored;mirrorDeliberate=true;$("#cameraVideo").classList.toggle("mirrored",mirrored);e.currentTarget.setAttribute("aria-pressed",String(mirrored));toast(mirrored?"View flipped (mirror)":"View normal");});
 $("#resetBtn").addEventListener("click",()=>{resetControls();toast("Overlay adjustments reset");});
 $("#fitBtn").addEventListener("click",fitMannequinToBody);
+$("#scanSceneBtn").addEventListener("click",startSceneScan);
+$("#scanCycleBtn").addEventListener("click",cycleScan);
+$("#scanMoreBtn").addEventListener("click",moreScan);
+$("#scanFollowBtn").addEventListener("click",()=>{mannequinMode="snap";const status=$("#scanStatus");if(status)status.textContent="";toast("Follow me — the mannequin follows you again.");});
 $("#seatBtn").addEventListener("click",toggleSeat);
 $("#seatPlacer").addEventListener("click",placeSeat);
 $("#guideToggle").addEventListener("change",e=>{guideOn=e.target.checked;if(!guideOn)clearPoseCanvas();else drawPose(poseLandmarks);});

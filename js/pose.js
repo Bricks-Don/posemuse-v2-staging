@@ -202,6 +202,35 @@ export function mapToStage(point, rect, mirrored = false) {
   return { x: x * rect.stageWidth, y: y * rect.stageHeight };
 }
 
+/** Grab a small grayscale frame from a video element. */
+export async function grabGray(video, width = 120) {
+  const height = Math.max(1, Math.round(width * (video.videoHeight || 3) / (video.videoWidth || 4)));
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(video, 0, 0, width, height);
+  const data = ctx.getImageData(0, 0, width, height).data;
+  const gray = new Float32Array(width * height);
+  for (let i = 0; i < width * height; i++) gray[i] = 0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2];
+  return { gray, W: width, H: height };
+}
+
+/** Scene scan: grab a few frames, average them, find anchors/floor/seats. */
+export async function scanScene(video, { frames = 4, width = 120, seats = [] } = {}) {
+  const framesList = [];
+  for (let i = 0; i < frames; i++) {
+    framesList.push(analyzeFrame(await grabGray(video, width)));
+    if (i < frames - 1) await new Promise((r) => setTimeout(r, 150));
+  }
+  const scene = averageFrames(framesList);
+  const anchors = findAnchors(scene);
+  const floorY = findFloorY(scene);
+  const clutter = Array.from(scene.clutter);
+  const light = Array.from(scene.light);
+  return { ...scene, anchors, floorY, clutter, light, seats, W: scene.W, H: scene.H };
+}
+
 /** Body connections used by the faint on-screen guide. */
 export const POSE_CONNECTIONS = Object.freeze([
   [11, 12], [11, 13], [13, 15], [12, 14], [14, 16],
@@ -209,3 +238,177 @@ export const POSE_CONNECTIONS = Object.freeze([
   [23, 25], [25, 27], [24, 26], [26, 28],
   [27, 29], [29, 31], [28, 30], [30, 32],
 ]);
+
+/* ====================================================================== */
+/* SCENE SCAN + PLACEMENT (from the Scene-Aware Upgrade Pack)            */
+/* Pure helpers only; the camera glue lives in js/app.js.                 */
+/* ====================================================================== */
+
+export const STRIP_COUNT = 10;
+
+/** Sobel-ish edge coverage on a small grayscale frame. Pure: { gray, W, H }. */
+export function analyzeFrame({ gray = new Float32Array(0), W = 1, H = 1, threshold = 60 } = {}) {
+  const vf = new Float32Array(Math.max(1, W));
+  const hf = new Float32Array(Math.max(1, H));
+  const clutter = new Float32Array(STRIP_COUNT);
+  const light = new Float32Array(STRIP_COUNT);
+  const cnt = new Float32Array(STRIP_COUNT);
+  for (let y = 1; y < Math.max(2, H - 1); y++) {
+    for (let x = 1; x < Math.max(2, W - 1); x++) {
+      const i = y * W + x;
+      const gx = -gray[i - W - 1] - 2 * gray[i - 1] - gray[i + W - 1] + gray[i - W + 1] + 2 * gray[i + 1] + gray[i + W + 1];
+      const gy = -gray[i - W - 1] - 2 * gray[i - W] - gray[i - W + 1] + gray[i + W - 1] + 2 * gray[i + W] + gray[i + W + 1];
+      const ax = Math.abs(gx) / 4;
+      const ay = Math.abs(gy) / 4;
+      const s = Math.min(STRIP_COUNT - 1, Math.floor((x / W) * STRIP_COUNT));
+      cnt[s] += 1;
+      light[s] += gray[i];
+      if (ax > threshold || ay > threshold) clutter[s] += 1;
+      if (ax > threshold && ay < ax * 0.5) vf[x] += 1 / Math.max(1, H);
+      if (ay > threshold && ax < ay * 0.5) hf[y] += 1 / Math.max(1, W);
+    }
+  }
+  for (let s = 0; s < STRIP_COUNT; s++) clutter[s] /= cnt[s] || 1;
+  for (let s = 0; s < STRIP_COUNT; s++) light[s] /= cnt[s] || 1;
+  return { vf, hf, clutter, light, W, H };
+}
+
+export function averageFrames(list = []) {
+  const n = list.length || 1;
+  const out = {
+    vf: new Float32Array(list[0]?.vf?.length || 1),
+    hf: new Float32Array(list[0]?.hf?.length || 1),
+    clutter: new Float32Array(list[0]?.clutter?.length || STRIP_COUNT),
+    light: new Float32Array(list[0]?.light?.length || STRIP_COUNT),
+  };
+  for (const f of list) {
+    if (f.vf) for (let i = 0; i < out.vf.length; i++) out.vf[i] += f.vf[i] / n;
+    if (f.hf) for (let i = 0; i < out.hf.length; i++) out.hf[i] += f.hf[i] / n;
+    if (f.clutter) for (let i = 0; i < out.clutter.length; i++) out.clutter[i] += f.clutter[i] / n;
+    if (f.light) for (let i = 0; i < out.light.length; i++) out.light[i] += f.light[i] / n;
+  }
+  return out;
+}
+
+/** Candidate vertical anchors: wall corners / pillars / door frames. */
+export function findAnchors({ vf = new Float32Array(0), W = 1, minCoverage = 0.35 } = {}) {
+  const sm = vf.map((v, i) => ((vf[i - 1] ?? v) + v + (vf[i + 1] ?? v)) / 3);
+  const peaks = [];
+  for (let x = 2; x < Math.max(3, W - 2); x++) {
+    if (sm[x] > minCoverage && sm[x] >= sm[x - 1] && sm[x] >= sm[x + 1]) peaks.push({ x: x / W, strength: sm[x] });
+  }
+  peaks.sort((a, b) => b.strength - a.strength);
+  const kept = [];
+  for (const p of peaks) { if (kept.every((k) => Math.abs(k.x - p.x) > 0.08)) kept.push(p); }
+  return kept.slice(0, 4);
+}
+
+/** Floor line from the strongest clear horizontal edge. */
+export function findFloorY({ hf = new Float32Array(0), H = 1 } = {}) {
+  let best = -1;
+  let bestV = 0.3;
+  const start = Math.floor(H * 0.6);
+  const end = Math.floor(H * 0.95);
+  for (let y = start; y < end; y++) { if (hf[y] > bestV) { bestV = hf[y]; best = y; } }
+  return best < 0 ? 0.9 : best / H;
+}
+
+function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
+
+/** One suggested placement plan for a pose. */
+export function suggestPlanFor(pose = {}, scene = {}) {
+  if (pose.type === "vertical") {
+    if (!scene.anchors || !scene.anchors.length) return null;
+    const w = pose.widthRatio ?? 0.3;
+    let best = null;
+    for (const a of scene.anchors) {
+      for (const flip of [false, true]) {
+        const lean = pose.lean === "left" ? (flip ? "right" : "left") : (flip ? "left" : "right");
+        const cx = lean === "right" ? a.x - w * 0.45 : a.x + w * 0.45;
+        if (cx < 0.12 || cx > 0.88) continue;
+        const s = stripScore(scene, cx);
+        if (!best || s > best.score) best = { cx, flip, score: s, reason: "next to a pillar, door frame or wall edge" };
+      }
+    }
+    if (!best) return null;
+    const floorY = Math.min(Math.max(scene.floorY ?? 0.8, 0.8), 0.95);
+    return { pose, cx: best.cx, bottom: floorY, h: 0.58, flip: best.flip, score: best.score, reason: best.reason };
+  }
+  if (pose.type === "seat") {
+    const seats = scene.seats || [];
+    if (!seats.length) return null;
+    const seat = [...seats].sort((a, b) => b.score * b.w * b.h - a.score * a.w * a.h)[0];
+    const h = clamp(seat.h * 1.35, 0.3, 0.7);
+    const hip = { x: seat.x + seat.w / 2, y: seat.y + seat.h * 0.2 };
+    const anchor = pose.hipAnchor ?? { x: 0.5, y: 0.5 };
+    const bottom = clamp(hip.y + (1 - anchor.y) * h, 0.4, 0.98);
+    return { pose, cx: hip.x, bottom, h, flip: false, score: 0.9 * (seat.score ?? 0.9), reason: `sit on the ${seat.label || "seat"}` };
+  }
+  const strip = pickCleanStrip(scene);
+  const third = Math.min(Math.abs(strip.x - 1 / 3), Math.abs(strip.x - 2 / 3));
+  const score = (1 - strip.clutter) - 0.3 * third - lightPenalty(scene.light?.[strip.s] ?? 0);
+  const floorY = Math.min(Math.max(scene.floorY ?? 0.8, 0.8), 0.95);
+  return { pose, cx: strip.x, bottom: floorY, h: 0.6, flip: false, score, reason: "clean area, near a third of the frame" };
+}
+
+function stripScore(scene, x) {
+  const s = Math.min(STRIP_COUNT - 1, Math.floor(x * STRIP_COUNT));
+  const third = Math.min(Math.abs(x - 1 / 3), Math.abs(x - 2 / 3));
+  const clutter = scene.clutter?.[s] ?? 0;
+  const light = scene.light?.[s] ?? 0;
+  return (1 - clutter) - 0.3 * third - lightPenalty(light);
+}
+
+function pickCleanStrip(scene) {
+  let best = null;
+  for (let s = 0; s < STRIP_COUNT; s++) {
+    const x = (s + 0.5) / STRIP_COUNT;
+    const score = (1 - (scene.clutter?.[s] ?? 0)) - lightPenalty(scene.light?.[s] ?? 0);
+    if (!best || score > best.score) best = { s, x, clutter: scene.clutter?.[s] ?? 0, score };
+  }
+  return best;
+}
+
+function lightPenalty(l) { return (l > 235 || l < 25 ? 0.5 : 0); }
+
+/** Suggest up to `count` placement plans, best first, with variety. */
+export function suggestPoses(scene, poses = [], count = 3, exclude = new Set()) {
+  const plans = [];
+  for (const p of poses) {
+    if (exclude.has(p.id)) continue;
+    const plan = suggestPlanFor(p, scene);
+    if (plan) plans.push(plan);
+  }
+  plans.sort((a, b) => b.score - a.score);
+  const picked = [];
+  const types = new Set();
+  for (const pl of plans) { if (!types.has(pl.pose.type) && picked.length < count) { picked.push(pl); types.add(pl.pose.type); } }
+  for (const pl of plans) { if (picked.indexOf(pl) === -1 && picked.length < count) picked.push(pl); }
+  return picked.slice(0, count);
+}
+
+/** Cycler for "cycle poses 1/3" and "more poses". */
+export function createCycler(scene, poses = [], count = 3) {
+  const shown = new Set();
+  let batch = [];
+  let i = 0;
+  const load = () => {
+    batch = suggestPoses(scene, poses, count, shown);
+    if (!batch.length) { shown.clear(); batch = suggestPoses(scene, poses, count, shown); }
+    batch.forEach((b) => shown.add(b.pose.id));
+    i = 0;
+  };
+  load();
+  return {
+    current: () => batch[i] || null,
+    label: () => `${i + 1}/${batch.length}`,
+    cycle: () => { i = (i + 1) % batch.length; return batch[i]; },
+    more: () => { load(); return batch[0]; },
+  };
+}
+
+/** Apply a placement plan to the mannequin state (Placed mode). Returns the one-line tip. */
+export function applyPlacement(plan = null) {
+  if (!plan) return null;
+  return { ...plan, tip: plan.reason || "" };
+}
