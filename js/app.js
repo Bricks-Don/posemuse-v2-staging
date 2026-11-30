@@ -19,6 +19,8 @@ const $ = (s) => document.querySelector(s);
 const grid = $("#poseGrid");
 let poses = [], coaching = {}, activeCategory = "all", activeLocation = "all", selectedPose = null;
 let stream = null, facing = "environment", mirrored = false, mirrorDeliberate = false, timerSeconds = 0, timerInterval = null, cueFadeTimer = null;
+let cameraStartToken = 0, cameraRestartAt = 0, cameraRestartPromise = null, cameraWatch = null, savedRecentlyUntil = 0, cameraRevives = 0;
+let blackStrikes = 0, lastBrightness = -1;
 let overlayOffsetX = 0, overlayOffsetY = 0, activePointers = new Map(), pinchStartDistance = 0, pinchStartScale = 1, dragStart = null;
 let poseDetector = null, poseLoopToken = 0, poseLandmarks = null, poseSmooth = null, poseStats = { avgMs: 0 };
 let poseLoadFailed = false;
@@ -154,10 +156,11 @@ async function openCamera(p,{keepShoot=false}={}){
 }
 async function startCamera(){
   if(!navigator.mediaDevices?.getUserMedia){$("#cameraStatus").textContent="Camera access isn't supported in this browser.";return;}
+  const token=++cameraStartToken;
   stopPoseLoop();
   try{
-    if(stream) stream.getTracks().forEach(t=>t.stop());
-    stream=await navigator.mediaDevices.getUserMedia({
+    if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
+    const nextStream=await navigator.mediaDevices.getUserMedia({
       video:{
         facingMode:{ideal:facing},
         width:{ideal:1920},
@@ -167,15 +170,29 @@ async function startCamera(){
       },
       audio:false
     });
+    if(token!==cameraStartToken){nextStream.getTracks().forEach(t=>t.stop());return;}
+    stream=nextStream;
     const video=$("#cameraVideo");video.muted=true;video.playsInline=true;video.srcObject=stream;await video.play();
-    if(!video.videoWidth){throw new Error("Camera frames not ready");}
+    if(!video.videoWidth){
+      // Some browsers report 0 for a moment after play(). Wait briefly for the
+      // first frame instead of failing straight away.
+      await new Promise((resolve,reject)=>{
+        let waited=0;
+        const iv=setInterval(()=>{
+          if(video.videoWidth){clearInterval(iv);resolve();}
+          else if((waited+=50)>=2000){clearInterval(iv);reject(new Error("Camera frames not ready"));}
+        },50);
+      });
+    }
     mirrored=facing==="user";mirrorDeliberate=false;$("#cameraVideo").classList.toggle("mirrored",mirrored);
     fitOverlayToVideo();
     const track=stream.getVideoTracks()[0];
     console.info("PoseMuse camera",`${video.videoWidth}x${video.videoHeight}`,track?.getSettings?.());
     $("#cameraStatus").textContent="";
     startPoseLoop();
+    startCameraWatch();
   }catch(err){
+    if(token!==cameraStartToken) return;
     const name=err?.name||"";
     let message="Couldn't open the camera. Check permission and try again.";
     if(name==="NotAllowedError"||name==="PermissionDeniedError"||name==="SecurityError") message="Camera permission denied. Allow camera access in Safari settings, then try again.";
@@ -184,6 +201,90 @@ async function startCamera(){
     else if(name==="OverconstrainedError") message="Camera settings aren't supported. Try flipping the camera.";
     $("#cameraStatus").textContent=message;
   }
+}
+
+/* ---- Camera revive: iOS can hand back a black preview after a download ---- */
+
+function stopCameraWatch(){
+  if(cameraWatch){clearInterval(cameraWatch);cameraWatch=null;}
+}
+
+function startCameraWatch(){
+  stopCameraWatch();
+  cameraWatch=setInterval(()=>{ensureCameraAlive();},2000);
+}
+
+function restartCamera(){
+  if(cameraRestartPromise) return cameraRestartPromise;
+  cameraRevives++;
+  cameraRestartPromise=startCamera().finally(()=>{cameraRestartPromise=null;});
+  return cameraRestartPromise;
+}
+
+/* Re-attach or restart the camera only when it is genuinely dead or blank. */
+function frameBrightness(video){
+  try{
+    const sample=document.createElement("canvas");
+    sample.width=32;sample.height=32;
+    const ctx=sample.getContext("2d",{willReadFrequently:true});
+    ctx.drawImage(video,0,0,32,32);
+    const data=ctx.getImageData(0,0,32,32).data;
+    let sum=0;
+    for(let i=0;i<data.length;i+=4){sum+=(data[i]+data[i+1]+data[i+2])/3;}
+    return sum/(32*32*255);
+  }catch(err){return -1;}
+}
+
+async function ensureCameraAlive(){
+  if($("#cameraScreen").classList.contains("hidden")) return;
+  if(!stream) return;
+  const video=$("#cameraVideo");
+  if(!video) return;
+  const track=stream.getVideoTracks()[0];
+  const dead=!track||track.readyState==="ended";
+  const blank=video.videoWidth===0;
+  if(!dead&&!blank){
+    if(video.paused){try{await video.play();}catch(err){}}
+    // Only look for a black frame for a short time after a save, which is when
+    // iOS Safari is known to hand back a black preview. Two black samples in a
+    // row trigger one clean restart.
+    if(performance.now()<savedRecentlyUntil){
+      const brightness=frameBrightness(video);
+      lastBrightness=brightness;
+      if(brightness>=0&&brightness<0.01){
+        blackStrikes++;
+        if(blackStrikes<2) return;
+      }else{
+        blackStrikes=0;
+        return;
+      }
+    }else{
+      blackStrikes=0;
+      return;
+    }
+  }
+  blackStrikes=0;
+  if(performance.now()<cameraRestartAt) return;
+  cameraRestartAt=performance.now()+4000;
+  await restartCamera();
+}
+
+/* After saving a photo on iOS the page can be hidden. When it comes back we
+   make sure the preview is live again instead of leaving a black frame. */
+function reviveAfterSave(){
+  if($("#cameraScreen").classList.contains("hidden")) return;
+  if(!stream) return;
+  ensureCameraAlive().then(()=>{
+    const video=$("#cameraVideo");
+    if(video&&video.paused){video.play().catch(()=>{});}
+  });
+}
+
+async function reviveAfterSaveHard(){
+  if($("#cameraScreen").classList.contains("hidden")) return;
+  if(!stream) return;
+  savedRecentlyUntil=0;
+  await restartCamera();
 }
 function fitOverlayToVideo(){
   const stage=$("#cameraStage"), video=$("#cameraVideo");
@@ -531,6 +632,8 @@ function setAdjustOpen(open,{focus=true}={}){
 function closeCamera(){
   shootMode=false;shootQueuePoses=[];shootIndex=0;
   clearSeat();
+  cameraStartToken++;
+  stopCameraWatch();
   if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
   const v=$("#cameraVideo");
   if(v){try{v.pause();}catch(err){}try{v.srcObject=null;}catch(err){}}
@@ -582,7 +685,10 @@ function capturePhoto(){
     if(!blob){toast("Couldn't prepare the photo.");return;}
     const url=URL.createObjectURL(blob),a=document.createElement("a");
     a.href=url;a.download=`PoseMuse-${selectedPose.id}.jpg`;a.click();
-    setTimeout(()=>URL.revokeObjectURL(url),3000);toast("Photo saved to your downloads.");
+    setTimeout(()=>URL.revokeObjectURL(url),3000);
+    savedRecentlyUntil=performance.now()+15000;
+    setTimeout(()=>reviveAfterSave(),1200);
+    toast("Photo saved to your downloads.");
   },"image/jpeg",.94);
 }
 function startTimer(){
@@ -622,6 +728,9 @@ function buildDebugInfo(){
     `VIDEO box: ${Math.round(vr.width)} x ${Math.round(vr.height)}`,
     `VIDEO object-fit: ${getComputedStyle(video).objectFit}`,
     `VIDEO readyState: ${video.readyState}`,
+    `VIDEO currentTime: ${video.currentTime.toFixed(2)}`,
+    `VIDEO brightness: ${lastBrightness < 0 ? "n/a" : lastBrightness.toFixed(3)}`,
+    `CAMERA revives: ${cameraRevives}`,
     ``,
     `STAGE box: ${Math.round(sr.width)} x ${Math.round(sr.height)} (ratio ${(sr.width/sr.height).toFixed(3)})`,
     `STAGE aspect-ratio: ${getComputedStyle(stage).aspectRatio}`,
@@ -730,6 +839,21 @@ $("#favoriteCameraBtn").addEventListener("click",()=>{if(!selectedPose)return;fa
 $("#cameraVideo").addEventListener("loadedmetadata",fitOverlayToVideo);
 window.addEventListener("resize",fitOverlayToVideo);
 window.addEventListener("orientationchange",fitOverlayToVideo);
+document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState!=="visible") return;
+  setTimeout(()=>{
+    if($("#cameraScreen").classList.contains("hidden")) return;
+    if(performance.now()<savedRecentlyUntil) reviveAfterSaveHard();
+    else ensureCameraAlive();
+  },400);
+});
+window.addEventListener("pageshow",()=>{
+  setTimeout(()=>{
+    if($("#cameraScreen").classList.contains("hidden")) return;
+    if(performance.now()<savedRecentlyUntil) reviveAfterSaveHard();
+    else ensureCameraAlive();
+  },400);
+});
 $(".camera-top .pose-label").addEventListener("click",registerDebugTap);
 $("#closeDebugBtn").addEventListener("click",closeDebugPanel);
 $("#copyDebugBtn").addEventListener("click",copyDebugInfo);
