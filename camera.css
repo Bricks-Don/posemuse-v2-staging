@@ -181,6 +181,20 @@
   display: none;
 }
 
+.shoot-next {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 5;
+  border: 1px solid #ffffff40;
+  background: #171715c9;
+  color: #fff;
+  border-radius: 18px;
+  padding: 8px 12px;
+  font-size: 11px;
+  backdrop-filter: blur(10px);
+}
+
 .camera-tools {
   position: relative;
   inset: auto;

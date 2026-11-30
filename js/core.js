@@ -62,3 +62,23 @@ export function overlayDrawBox({
 export function resolveSavedMirror({ mirrored = false, mirrorDeliberate = false } = {}) {
   return Boolean(mirrorDeliberate) && Boolean(mirrored);
 }
+
+/**
+ * Build the ordered shoot queue from saved pose ids.
+ * Unknown and not-ready poses are skipped, duplicates are ignored, and the
+ * queue is capped so one shoot never grows past `max` poses.
+ */
+export function buildShootQueue(ids = [], poses = [], max = 8) {
+  const byId = new Map((poses || []).map((p) => [p.id, p]));
+  const seen = new Set();
+  const queue = [];
+  for (const id of ids || []) {
+    if (seen.has(id)) continue;
+    const pose = byId.get(id);
+    if (!pose || pose.ready === false) continue;
+    seen.add(id);
+    queue.push(pose);
+    if (queue.length >= max) break;
+  }
+  return queue;
+}

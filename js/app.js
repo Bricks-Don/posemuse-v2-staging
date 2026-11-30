@@ -1,4 +1,4 @@
-import { clampOverlay, filterPoses, resolveSavedMirror } from "./core.js";
+import { clampOverlay, filterPoses, resolveSavedMirror, buildShootQueue } from "./core.js";
 import {
   loadPoseDetector,
   smoothLandmarks,
@@ -27,26 +27,117 @@ let hintShown = null, hintSince = 0, hintClearSince = 0;
 const overlayBoundsCache = new Map();
 const favoritesKey = "posemuse-v2-favorites";
 let favorites = new Set(JSON.parse(localStorage.getItem(favoritesKey) || "[]"));
+const shootKey = "posemuse-v2-shootlist";
+let shootList = [];
+try { const saved = JSON.parse(localStorage.getItem(shootKey) || "[]"); if (Array.isArray(saved)) shootList = saved; } catch (err) { shootList = []; }
+let shootMode = false, shootIndex = 0, shootQueuePoses = [];
 const categoryNames = {standing:"Standing",seated:"Seated","half-body":"Half body",selfie:"Selfie"};
 function saveFavorites(){localStorage.setItem(favoritesKey,JSON.stringify([...favorites]));}
 function render(){
   const filtered = filterPoses(poses, { category: activeCategory, setting: activeLocation }, favorites);
   $("#poseCount").textContent = `${filtered.length} ${filtered.length===1?"pose":"poses"}`;
+  const countEl=$("#shootCount");
+  if(countEl) countEl.textContent=String(shootList.length);
   grid.innerHTML = filtered.map(p => `
     <article class="pose-card" data-id="${p.id}" role="button" tabindex="0" aria-label="Open ${p.title} in camera">
       <button class="save-pose ${favorites.has(p.id)?"saved":""}" data-fav="${p.id}" aria-label="Save ${p.title}">${favorites.has(p.id)?"♥":"♡"}</button>
+      <button class="shoot-add ${shootList.includes(p.id)?"added":""}" data-shoot="${p.id}" aria-label="${shootList.includes(p.id)?"Remove":"Add"} ${p.title} ${shootList.includes(p.id)?"from":"to"} shoot list">${shootList.includes(p.id)?"✓":"＋"}</button>
       <div class="pose-image"><img src="${p.original}" alt="${p.title}" loading="lazy"></div>
       <div class="pose-card-info"><strong>${p.title}</strong><small>${categoryNames[p.category]}</small></div>${p.ready===false?'<span class="not-ready-tag">Not ready yet</span>':''}
     </article>`).join("");
 }
 function toast(msg){const el=$("#toast");el.textContent=msg;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2200);}
-async function openCamera(p){
+
+/* ---- Phase 3: shoot list ---- */
+
+function saveShootList(){localStorage.setItem(shootKey,JSON.stringify(shootList));}
+
+function toggleShoot(id){
+  const i=shootList.indexOf(id);
+  if(i>=0) shootList.splice(i,1);
+  else{
+    if(shootList.length>=8){toast("Up to 8 poses per shoot list.");return;}
+    shootList.push(id);
+  }
+  saveShootList();
+  const added=shootList.includes(id);
+  const title=poses.find(p=>p.id===id)?.title||"pose";
+  document.querySelectorAll(".shoot-add").forEach(btn=>{
+    if(btn.dataset.shoot!==id) return;
+    btn.classList.toggle("added",added);
+    btn.textContent=added?"✓":"＋";
+    btn.setAttribute("aria-label",`${added?"Remove":"Add"} ${title} ${added?"from":"to"} shoot list`);
+  });
+  const countEl=$("#shootCount");
+  if(countEl) countEl.textContent=String(shootList.length);
+  toast(added?"Added to shoot list":"Removed from shoot list");
+}
+
+function renderShootPanel(){
+  const items=$("#shootItems");
+  if(!items) return;
+  const byId=new Map(poses.map(p=>[p.id,p]));
+  items.innerHTML=shootList.map((id,index)=>{
+    const p=byId.get(id);
+    if(!p) return "";
+    const note=p.ready===false?" (not ready yet)":"";
+    return `<li><span>${index+1}. ${escapeHtml(p.title)}${note}</span><button type="button" data-remove="${id}" aria-label="Remove ${escapeHtml(p.title)}">×</button></li>`;
+  }).join("");
+  const queue=buildShootQueue(shootList,poses,8);
+  $("#startShootBtn").disabled=queue.length===0;
+  $("#shootHint").textContent=queue.length?`${queue.length} ${queue.length===1?"pose":"poses"} ready.`:"Pick poses with the ＋ button on any card.";
+}
+
+function openShootPanel(){
+  renderShootPanel();
+  $("#shootModal").classList.remove("hidden");
+  $("#closeShoot").focus();
+}
+
+function closeShootPanel(){
+  $("#shootModal").classList.add("hidden");
+  $("#shootListBtn").focus();
+}
+
+function startShoot(){
+  const queue=buildShootQueue(shootList,poses,8);
+  if(!queue.length){toast("Add at least one ready pose first.");return;}
+  shootMode=true;shootIndex=0;shootQueuePoses=queue;
+  closeShootPanel();
+  openCamera(queue[0],{keepShoot:true});
+}
+
+function shootStep(){
+  if(!shootMode||!shootQueuePoses.length) return;
+  if(shootIndex<shootQueuePoses.length-1){
+    shootIndex++;
+    openCamera(shootQueuePoses[shootIndex],{keepShoot:true});
+    return;
+  }
+  shootMode=false;shootQueuePoses=[];
+  closeCamera();
+  toast("Shoot complete — nice work! 🎉");
+}
+
+function updateShootUi(){
+  const next=$("#shootNextBtn");
+  if(!next) return;
+  next.classList.toggle("hidden",!shootMode);
+  if(!shootMode) return;
+  if(shootQueuePoses.length){
+    $("#cameraPoseNumber").textContent=`POSE ${shootIndex+1} OF ${shootQueuePoses.length}`;
+    next.textContent=shootIndex>=shootQueuePoses.length-1?"Finish":"Next pose →";
+  }
+}
+async function openCamera(p,{keepShoot=false}={}){
   if(p.ready===false){toast("Not ready yet — please choose another pose.");return;}
+  if(!keepShoot){shootMode=false;shootQueuePoses=[];}
   selectedPose=p;
   $("#homeScreen").classList.add("hidden");$("#cameraScreen").classList.remove("hidden");
   $("#poseOverlay").src=p.overlay;$("#poseOverlay").style.opacity=Number($("#opacityRange").value)/100;
   $("#cameraPoseTitle").textContent=p.title;
   $("#cameraPoseNumber").textContent=p.number ? `POSE ${String(p.number).padStart(2,"0")} / 30` : "POSEMUSE ORIGINAL";
+  updateShootUi();
   $("#favoriteCameraBtn").textContent=favorites.has(p.id)?"♥":"♡";
   showPoseCue(coachCue(p));
   setControlsHidden(false,{focus:false});
@@ -359,6 +450,7 @@ function setAdjustOpen(open,{focus=true}={}){
   if(open) $("#opacityRange").focus(); else $("#adjustBtn").focus();
 }
 function closeCamera(){
+  shootMode=false;shootQueuePoses=[];shootIndex=0;
   if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
   const v=$("#cameraVideo");
   if(v){try{v.pause();}catch(err){}try{v.srcObject=null;}catch(err){}}
@@ -513,6 +605,8 @@ function finishPointer(e){activePointers.delete(e.pointerId);if(activePointers.s
 overlayEl.addEventListener("pointerup",finishPointer);overlayEl.addEventListener("pointercancel",finishPointer);overlayEl.addEventListener("lostpointercapture",finishPointer);
 
 grid.addEventListener("click",e=>{
+  const shoot=e.target.closest("[data-shoot]");
+  if(shoot){toggleShoot(shoot.dataset.shoot);return;}
   const fav=e.target.closest("[data-fav]");
   if(fav){const id=fav.dataset.fav;favorites.has(id)?favorites.delete(id):favorites.add(id);saveFavorites();render();return;}
   const card=e.target.closest("[data-id]");if(card){const p=poses.find(x=>x.id===card.dataset.id);if(p)openCamera(p);}
@@ -528,6 +622,11 @@ grid.addEventListener("keydown",e=>{
 $("#categoryFilters").addEventListener("click",e=>{const b=e.target.closest("[data-category]");if(!b)return;activeCategory=b.dataset.category;document.querySelectorAll(".filter").forEach(x=>{x.classList.toggle("active",x===b);x.setAttribute("aria-pressed",String(x===b));});render();});
 $("#locationFilter").addEventListener("change",e=>{activeLocation=e.target.value;render();});
 $("#backBtn").addEventListener("click",closeCamera);
+$("#shootListBtn").addEventListener("click",openShootPanel);
+$("#closeShoot").addEventListener("click",closeShootPanel);
+$("#startShootBtn").addEventListener("click",startShoot);
+$("#shootNextBtn").addEventListener("click",shootStep);
+$("#shootItems").addEventListener("click",e=>{const rm=e.target.closest("[data-remove]");if(rm){toggleShoot(rm.dataset.remove);renderShootPanel();}});
 $("#opacityRange").addEventListener("input",updateOverlay);$("#scaleRange").addEventListener("input",updateOverlay);$("#rotationRange").addEventListener("input",updateOverlay);
 $("#switchCameraBtn").addEventListener("click",async()=>{facing=facing==="environment"?"user":"environment";await startCamera();});
 $("#mirrorBtn").addEventListener("click",e=>{mirrored=!mirrored;mirrorDeliberate=true;$("#cameraVideo").classList.toggle("mirrored",mirrored);e.currentTarget.setAttribute("aria-pressed",String(mirrored));toast(mirrored?"View flipped (mirror)":"View normal");});
@@ -558,6 +657,7 @@ $("#closeInfo").addEventListener("click",hideInfo);$("#gotItBtn").addEventListen
 document.addEventListener("keydown",e=>{
   if(e.key!=="Escape")return;
   if(!$("#debugPanel").classList.contains("hidden")){closeDebugPanel();return;}
+  if(!$("#shootModal").classList.contains("hidden")){closeShootPanel();return;}
   if(!$("#infoModal").classList.contains("hidden")){hideInfo();return;}
   if(!$("#overlayPanel").classList.contains("hidden")){setAdjustOpen(false);return;}
   if($("#cameraScreen").classList.contains("controls-hidden"))setControlsHidden(false);
