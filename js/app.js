@@ -144,7 +144,8 @@ async function openGuideMe(){
   if(!p)return;
   await openCamera(p);
   await new Promise(r=>setTimeout(r,3000));
-  startSceneScan();
+  const cam=$("#cameraVideo");
+  if(cam&&cam.videoWidth) startSceneScan();
 }
 async function openCamera(p,{keepShoot=false}={}){
   if(p.ready===false){toast("Not ready yet — please choose another pose.");return;}
