@@ -8,6 +8,8 @@ import {
   makeSteadyTracker,
   autoCaptureReady,
   hipsMoved,
+  hipFraction,
+  seatOffset,
   videoCropRect,
   mapToStage,
   POSE_CONNECTIONS,
@@ -23,6 +25,8 @@ let poseLoadFailed = false;
 let guideOn = true, hintsOn = true, liteMode = false;
 let steadyShutter = false, steadyPauseUntil = 0, steadyCheck = makeSteadyTracker(1300, 0.008);
 let steadyNeedsMove = false, steadyLastHip = null;
+let seatMode = false, seatPlacedY = null;
+const seatHipCache = new Map();
 let hintShown = null, hintSince = 0, hintClearSince = 0;
 const overlayBoundsCache = new Map();
 const favoritesKey = "posemuse-v2-favorites";
@@ -138,6 +142,9 @@ async function openCamera(p,{keepShoot=false}={}){
   $("#cameraPoseTitle").textContent=p.title;
   $("#cameraPoseNumber").textContent=p.number ? `POSE ${String(p.number).padStart(2,"0")} / 30` : "POSEMUSE ORIGINAL";
   updateShootUi();
+  const seatBtn=$("#seatBtn");
+  if(seatBtn) seatBtn.classList.toggle("hidden",p.category!=="seated");
+  clearSeat();
   $("#favoriteCameraBtn").textContent=favorites.has(p.id)?"♥":"♡";
   showPoseCue(coachCue(p));
   setControlsHidden(false,{focus:false});
@@ -414,6 +421,78 @@ async function fitMannequinToBody(){
   toast("Mannequin fitted to you.");
 }
 
+/* ---- Optional Seat helper (seated poses only) ---- */
+
+async function overlaySeatHipFraction(p){
+  if(!p) return 0.58;
+  if(seatHipCache.has(p.id)) return seatHipCache.get(p.id);
+  let frac=0.58;
+  try{
+    if(poseDetector){
+      const img=new Image();
+      img.src=p.original;
+      await img.decode();
+      const width=256, height=Math.max(1,Math.round(width*img.naturalHeight/img.naturalWidth));
+      const canvas=document.createElement("canvas");
+      canvas.width=width;canvas.height=height;
+      canvas.getContext("2d").drawImage(img,0,0,width,height);
+      const result=poseDetector.detectForVideo(canvas,performance.now());
+      const f=hipFraction(result?.landmarks?.[0]);
+      if(f!=null&&f>0.1&&f<0.95) frac=f;
+    }
+  }catch(err){}
+  seatHipCache.set(p.id,frac);
+  return frac;
+}
+
+function clearSeat(){
+  seatMode=false;seatPlacedY=null;
+  const guide=$("#seatGuide"), placer=$("#seatPlacer"), btn=$("#seatBtn");
+  if(guide) guide.classList.add("hidden");
+  if(placer) placer.classList.add("hidden");
+  if(btn) btn.setAttribute("aria-pressed","false");
+}
+
+function startSeatPlacing(){
+  if(!selectedPose) return;
+  seatMode=true;seatPlacedY=null;
+  $("#seatGuide").classList.add("hidden");
+  $("#seatPlacer").classList.remove("hidden");
+  $("#seatBtn").setAttribute("aria-pressed","true");
+  showSmartHint("Tap the chair seat in the picture.");
+}
+
+async function placeSeat(event){
+  if(!seatMode) return;
+  const stage=$("#cameraStage");
+  const rect=stage.getBoundingClientRect();
+  if(!rect.width||!rect.height) return;
+  const tapX=Math.max(0,Math.min(rect.width,event.clientX-rect.left));
+  const tapY=Math.max(0,Math.min(rect.height,event.clientY-rect.top));
+  const hipF=await overlaySeatHipFraction(selectedPose);
+  const { offsetX, offsetY }=seatOffset({
+    tapX,tapY,
+    stageWidth:rect.width,stageHeight:rect.height,
+    scalePct:Number($("#scaleRange").value),
+    hipFraction:hipF,
+  });
+  overlayOffsetX=offsetX;overlayOffsetY=offsetY;
+  updateOverlay();
+  const guide=$("#seatGuide");
+  guide.style.top=`${Math.round(tapY)}px`;
+  guide.classList.remove("hidden");
+  seatMode=false;seatPlacedY=tapY;
+  $("#seatPlacer").classList.add("hidden");
+  $("#seatBtn").setAttribute("aria-pressed","false");
+  hideSmartHint();
+  toast("Seat set. Drag the mannequin to fine-tune.");
+}
+
+function toggleSeat(){
+  if(seatMode||seatPlacedY!=null){clearSeat();toast(seatMode?"Seat helper closed":"Seat line cleared");return;}
+  startSeatPlacing();
+}
+
 function coachCue(p){
   const c=coaching[p.id]||{};
   return (c.cues||[])[0]||"";
@@ -451,6 +530,7 @@ function setAdjustOpen(open,{focus=true}={}){
 }
 function closeCamera(){
   shootMode=false;shootQueuePoses=[];shootIndex=0;
+  clearSeat();
   if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
   const v=$("#cameraVideo");
   if(v){try{v.pause();}catch(err){}try{v.srcObject=null;}catch(err){}}
@@ -470,6 +550,7 @@ function resetControls(){
   $("#poseOverlay").style.height="";$("#poseOverlay").style.width="";$("#poseOverlay").style.clipPath="none";
   $("#poseOverlay").style.transform="translate(calc(-50% + 0px),calc(-50% + 0px)) scale(1) rotate(0deg)";
   mirrored=false;mirrorDeliberate=false;$("#cameraVideo").classList.remove("mirrored");$("#mirrorBtn").setAttribute("aria-pressed","false");
+  clearSeat();
 }
 function updateOverlay(){
   const clamped=clampOverlay({ opacity:Number($("#opacityRange").value), scale:Number($("#scaleRange").value), rotation:Number($("#rotationRange").value) });
@@ -632,6 +713,8 @@ $("#switchCameraBtn").addEventListener("click",async()=>{facing=facing==="enviro
 $("#mirrorBtn").addEventListener("click",e=>{mirrored=!mirrored;mirrorDeliberate=true;$("#cameraVideo").classList.toggle("mirrored",mirrored);e.currentTarget.setAttribute("aria-pressed",String(mirrored));toast(mirrored?"View flipped (mirror)":"View normal");});
 $("#resetBtn").addEventListener("click",()=>{resetControls();toast("Overlay adjustments reset");});
 $("#fitBtn").addEventListener("click",fitMannequinToBody);
+$("#seatBtn").addEventListener("click",toggleSeat);
+$("#seatPlacer").addEventListener("click",placeSeat);
 $("#guideToggle").addEventListener("change",e=>{guideOn=e.target.checked;if(!guideOn)clearPoseCanvas();else drawPose(poseLandmarks);});
 $("#hintsToggle").addEventListener("change",e=>{hintsOn=e.target.checked;if(!hintsOn)hideSmartHint();});
 $("#liteToggle").addEventListener("change",e=>{liteMode=e.target.checked;});

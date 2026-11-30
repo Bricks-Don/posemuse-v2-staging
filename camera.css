@@ -195,6 +195,55 @@
   backdrop-filter: blur(10px);
 }
 
+.tool-btn[aria-pressed="true"] {
+  border-color: #7ef0b0;
+  color: #7ef0b0;
+}
+
+.seat-guide {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 2px dashed #ffd27a;
+  filter: drop-shadow(0 0 4px #ffd27a88);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.seat-placer {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  background: #0000002e;
+  cursor: crosshair;
+}
+
+.seat-placer span {
+  background: #171715e0;
+  color: #fff;
+  border: 1px solid #ffffff30;
+  border-radius: 20px;
+  padding: 9px 14px;
+  font-size: 12px;
+  backdrop-filter: blur(10px);
+  pointer-events: none;
+}
+
+.seat-placer.hidden {
+  display: none;
+}
+
+.seat-guide.hidden {
+  display: none;
+}
+
+.camera-screen.controls-hidden .seat-guide {
+  display: none !important;
+}
+
 .camera-tools {
   position: relative;
   inset: auto;

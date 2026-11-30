@@ -114,6 +114,41 @@ export function hipsMoved(prev, P, threshold = 0.04) {
 }
 
 /**
+ * Vertical position of the hip line as a fraction of the image height.
+ * Used by the optional Seat helper to line the mannequin's hips up with a
+ * chair/couch seat that the user taps.
+ */
+export function hipFraction(P) {
+  if (!Array.isArray(P) || P.length < 25) return null;
+  const a = P[23], b = P[24];
+  if (!a || !b) return null;
+  const y = (a.y + b.y) / 2;
+  if (!Number.isFinite(y)) return null;
+  return y;
+}
+
+/**
+ * Work out the mannequin offsets that put its hip line on the tapped point.
+ * All numbers are stage CSS pixels. `hipFraction` is the hip position inside
+ * the overlay image (0 = top, 1 = bottom); 0.58 is a sensible fallback.
+ */
+export function seatOffset({
+  tapX = 0,
+  tapY = 0,
+  stageWidth = 0,
+  stageHeight = 0,
+  scalePct = 100,
+  hipFraction = 0.58,
+  baseHeightFraction = 0.78,
+} = {}) {
+  const overlayHeight = stageHeight * baseHeightFraction * (scalePct / 100);
+  return {
+    offsetX: Math.round(tapX - stageWidth / 2),
+    offsetY: Math.round(tapY - stageHeight / 2 - overlayHeight * (hipFraction - 0.5)),
+  };
+}
+
+/**
  * One plain framing hint, or null. Hints are advisory only and never block
  * the shutter. Priority: feet, headroom, distance, centre.
  */
