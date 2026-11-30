@@ -280,6 +280,9 @@ export function averageFrames(list = []) {
     hf: new Float32Array(list[0]?.hf?.length || 1),
     clutter: new Float32Array(list[0]?.clutter?.length || STRIP_COUNT),
     light: new Float32Array(list[0]?.light?.length || STRIP_COUNT),
+    // Keep the frame size: floor and anchor detection need it.
+    W: list[0]?.W ?? 1,
+    H: list[0]?.H ?? 1,
   };
   for (const f of list) {
     for (let i = 0; i < out.vf.length; i++) out.vf[i] += f.vf ? f.vf[i] : 0;
@@ -309,11 +312,20 @@ export function findAnchors({ vf = new Float32Array(0), W = 1, minCoverage = 0.3
 
 /** Floor line from the strongest clear horizontal edge. */
 export function findFloorY({ hf = new Float32Array(0), H = 1 } = {}) {
+  // The floor can sit anywhere in the lower half of the picture: high when the
+  // camera looks down, low when it looks level. Search from the middle down,
+  // and lean towards the lowest strong edge (the floor is usually the last big
+  // horizontal line, below shelves, tables and baseboards).
+  const start = Math.floor(H * 0.4);
   let best = -1;
-  let bestV = 0.3;
-  const start = Math.floor(H * 0.6);
-  const end = Math.floor(H * 0.95);
-  for (let y = start; y < end; y++) { if (hf[y] > bestV) { bestV = hf[y]; best = y; } }
+  let bestScore = 0;
+  for (let y = start; y < H; y++) {
+    const edge = hf[y] || 0;
+    if (edge < 0.02) continue;
+    const depth = (y - start) / Math.max(1, H - start);
+    const score = edge * (0.75 + 0.25 * depth);
+    if (score > bestScore) { bestScore = score; best = y; }
+  }
   return best < 0 ? 0.9 : best / H;
 }
 
@@ -335,7 +347,7 @@ export function suggestPlanFor(pose = {}, scene = {}) {
       }
     }
     if (!best) return null;
-    const floorY = Math.min(Math.max(scene.floorY ?? 0.8, 0.8), 0.95);
+    const floorY = clamp(scene.floorY ?? 0.8, 0.45, 0.97);
     return { pose, cx: best.cx, bottom: floorY, h: 0.58, flip: best.flip, score: best.score, reason: best.reason };
   }
   if (pose.type === "seat") {
@@ -350,7 +362,7 @@ export function suggestPlanFor(pose = {}, scene = {}) {
   }
   const strip = pickCleanStrip(scene);
   const score = strip.score;
-  const floorY = Math.min(Math.max(scene.floorY ?? 0.8, 0.8), 0.95);
+  const floorY = clamp(scene.floorY ?? 0.8, 0.45, 0.97);
   return { pose, cx: strip.x, bottom: floorY, h: 0.6, flip: false, score, reason: "clean area, centred for the pose" };
 }
 

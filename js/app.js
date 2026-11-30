@@ -27,7 +27,7 @@ let blackStrikes = 0, lastBrightness = -1;
 let overlayOffsetX = 0, overlayOffsetY = 0, activePointers = new Map(), pinchStartDistance = 0, pinchStartScale = 1, dragStart = null;
 let poseDetector = null, poseLoopToken = 0, poseLandmarks = null, poseSmooth = null, poseStats = { avgMs: 0 };
 let poseLoadFailed = false;
-let guideOn = true, hintsOn = true, liteMode = false;
+let guideOn = false, hintsOn = true, liteMode = false;
 let steadyShutter = false, steadyPauseUntil = 0, steadyCheck = makeSteadyTracker(1300, 0.008);
 let steadyNeedsMove = false, steadyLastHip = null;
 let seatMode = false, seatPlacedY = null;
@@ -140,27 +140,47 @@ function updateShootUi(){
   }
 }
 async function openGuideMe(){
-  const p=(selectedPose&&poses.find(x=>x.id===selectedPose.id))||poses[0];
+  const p=poses[0];
   if(!p)return;
-  await openCamera(p);
+  // Guide Me means "read the room first". Do not show a pose before the scan.
+  await openCamera(p,{scanFirst:true});
   await new Promise(r=>setTimeout(r,3000));
   const cam=$("#cameraVideo");
   if(cam&&cam.videoWidth) startSceneScan();
+  else{
+    // Camera never produced a frame; let the user choose a pose normally.
+    $("#cameraPoseTitle").textContent=p.title;
+    $("#cameraPoseNumber").textContent=p.number ? `POSE ${String(p.number).padStart(2,"0")} / 30` : "POSEMUSE ORIGINAL";
+    $("#poseOverlay").src=p.overlay;
+    $("#poseOverlay").classList.remove("hidden");
+  }
 }
-async function openCamera(p,{keepShoot=false}={}){
+async function openCamera(p,{keepShoot=false,scanFirst=false}={}){
   if(p.ready===false){toast("Not ready yet — please choose another pose.");return;}
   if(!keepShoot){shootMode=false;shootQueuePoses=[];}
   selectedPose=p;
   $("#homeScreen").classList.add("hidden");$("#cameraScreen").classList.remove("hidden");
-  $("#poseOverlay").src=p.overlay;$("#poseOverlay").style.opacity=Number($("#opacityRange").value)/100;
-  $("#cameraPoseTitle").textContent=p.title;
-  $("#cameraPoseNumber").textContent=p.number ? `POSE ${String(p.number).padStart(2,"0")} / 30` : "POSEMUSE ORIGINAL";
+  const poseCue=$("#poseCue");
+  if(scanFirst){
+    $("#poseOverlay").classList.add("hidden");
+    $("#poseOverlay").removeAttribute("src");
+    $("#cameraPoseTitle").textContent="Scanning this room…";
+    $("#cameraPoseNumber").textContent="GUIDE ME";
+    poseCue.textContent="";
+    $("#scanStatus").classList.add("hidden");
+  }else{
+    $("#poseOverlay").src=p.overlay;$("#poseOverlay").style.opacity=Number($("#opacityRange").value)/100;
+    $("#poseOverlay").classList.remove("hidden");
+    $("#cameraPoseTitle").textContent=p.title;
+    $("#cameraPoseNumber").textContent=p.number ? `POSE ${String(p.number).padStart(2,"0")} / 30` : "POSEMUSE ORIGINAL";
+    $("#scanStatus").classList.add("hidden");
+    showPoseCue(coachCue(p));
+  }
   updateShootUi();
   const seatBtn=$("#seatBtn");
   if(seatBtn) seatBtn.classList.toggle("hidden",p.category!=="seated");
   clearSeat();
   $("#favoriteCameraBtn").textContent=favorites.has(p.id)?"♥":"♡";
-  showPoseCue(coachCue(p));
   setControlsHidden(false,{focus:false});
   setAdjustOpen(false,{focus:false});
   resetControls();
@@ -539,7 +559,7 @@ async function fitMannequinToBody(){
 
 async function startSceneScan(){
   const video=$("#cameraVideo");
-  if(!video||!video.videoWidth) return;
+  if(!video||!video.videoWidth){toast("Camera isn't ready yet.");return;}
   const glow=$("#scanGlow"), text=$("#scanText");
   if(glow){glow.classList.remove("hidden");glow.classList.add("on");}
   if(text){text.textContent="scanning...";text.classList.remove("hidden");text.classList.add("on");}
@@ -548,54 +568,109 @@ async function startSceneScan(){
     const cycler=createCycler(scene,poses,3);
     scanCycler=cycler;
     const plan=cycler.current();
-    if(!plan){if(text)text.textContent="Couldn't read the scene, try again";return;}
-    applyScanPlan(plan);
+    if(!plan){restorePoseAfterFailedScan();return;}
+    await applyScanPlan(plan);
     if(text) text.textContent=`Pose ${cycler.label()}`;
     const status=$("#scanStatus");
     if(status){status.textContent=`${plan.pose?.title || "Pose"} — ${plan.reason || ""}`;status.classList.remove("hidden");}
   }catch(err){
-    if(text) text.textContent="Couldn't read the scene, try again";
+    restorePoseAfterFailedScan();
   }finally{
     if(glow){glow.classList.remove("on");glow.classList.add("hidden");}
     if(text){text.classList.remove("on");text.classList.add("hidden");}
   }
 }
 
-function applyScanPlan(plan){
+function restorePoseAfterFailedScan(){
+  const img=$("#poseOverlay");
+  if(!img.classList.contains("hidden")) return;
+  const p=(selectedPose&&poses.find(x=>x.id===selectedPose.id))||poses[0];
+  if(!p) return;
+  img.src=p.overlay;
+  img.classList.remove("hidden");
+  $("#cameraPoseTitle").textContent=p.title;
+  $("#cameraPoseNumber").textContent=p.number ? `POSE ${String(p.number).padStart(2,"0")} / 30` : "POSEMUSE ORIGINAL";
+  showPoseCue(coachCue(p));
+}
+
+async function setOverlayPose(pose){
+  const img=$("#poseOverlay");
+  const src=pose&&pose.overlay;
+  if(src&&img.getAttribute("src")!==src){
+    img.src=src;
+    try{await img.decode();}catch(err){}
+  }
+  img.classList.remove("hidden");
+}
+
+/* The real floor the person is standing on, measured from their ankles. */
+function groundYFromBody(stageWidth,stageHeight,fallback){
+  const video=$("#cameraVideo");
+  if(!video||!video.videoWidth||!poseLandmarks||poseLandmarks.length<29) return fallback;
+  if(!visible(poseLandmarks[27])||!visible(poseLandmarks[28])) return fallback;
+  const rect=videoCropRect(video.videoWidth,video.videoHeight,stageWidth,stageHeight);
+  const left=mapToStage(poseLandmarks[27],rect,mirrored);
+  const right=mapToStage(poseLandmarks[28],rect,mirrored);
+  const y=(left.y+right.y)/2;
+  return (y>stageHeight*0.2&&y<stageHeight*1.05)?y:fallback;
+}
+
+async function applyScanPlan(plan){
   if(!plan) return;
   const stage=$("#cameraStage");
   const stageWidth=stage.clientWidth, stageHeight=stage.clientHeight;
   if(!stageWidth||!stageHeight) return;
-  const scale=Number($("#scaleRange").value)/100;
-  const overlayHeight=stageHeight*0.78*scale;
-  const personHeight=overlayHeight*plan.h;
-  const feetY=stageHeight*plan.bottom;
-  const topY=feetY-personHeight;
-  const centerY=(topY+feetY)/2;
-  overlayOffsetX=Math.round(plan.cx*stageWidth - stageWidth/2);
-  overlayOffsetY=Math.round(centerY - stageHeight/2);
+  const pose=plan.pose||selectedPose;
+  await setOverlayPose(pose);
+  if(pose&&pose.id){
+    selectedPose=poses.find(x=>x.id===pose.id)||pose;
+    $("#favoriteCameraBtn").textContent=favorites.has(selectedPose.id)?"♥":"♡";
+  }
+  const bounds=await overlayBodyBounds();
+  const img=$("#poseOverlay");
+  const aspect=(img.naturalWidth&&img.naturalHeight)?img.naturalWidth/img.naturalHeight:0.75;
+  const bodyTop=bounds?bounds.top:0;
+  const bodyBottom=bounds?bounds.bottom:1;
+  const bodyCenterX=bounds?(bounds.left+bounds.right)/2:0.5;
+  const bodyFraction=Math.max(0.2,bodyBottom-bodyTop);
+  // Size the mannequin so its real body (not the transparent canvas) is the
+  // height the scan asked for.
+  const scalePct=Math.max(65,Math.min(140,Math.round(((plan.h??0.6)/bodyFraction)*100)));
+  $("#scaleRange").value=scalePct;
+  const overlayHeight=stageHeight*0.78*(scalePct/100);
+  const overlayWidth=overlayHeight*aspect;
+  const floorY=stageHeight*Math.max(0.3,Math.min(0.99,plan.bottom??0.85));
+  const feetY=groundYFromBody(stageWidth,stageHeight,floorY);
+  // Line the mannequin's real feet up with the floor, and its body centre up
+  // with the suggested column.
+  const centerX=plan.cx*stageWidth+(0.5-bodyCenterX)*overlayWidth;
+  const centerY=feetY-(bodyBottom-0.5)*overlayHeight;
+  overlayOffsetX=Math.round(centerX-stageWidth/2);
+  overlayOffsetY=Math.round(centerY-stageHeight/2);
   updateOverlay();
   mannequinMode="placed";
   scanPlan=plan;
   const poseEl=$("#cameraPoseTitle");
-  if(plan.pose?.title) poseEl.textContent=plan.pose.title;
+  if(pose&&pose.title) poseEl.textContent=pose.title;
   const numEl=$("#cameraPoseNumber");
-  if(plan.pose?.number) numEl.textContent=`POSE ${String(plan.pose.number).padStart(2,"0")} / 30`;
+  if(pose&&pose.number) numEl.textContent=`POSE ${String(pose.number).padStart(2,"0")} / 30`;
+  if(pose) showPoseCue(coachCue(pose));
   return plan;
 }
 
 /* Cycle to the next suggestion, or ask for more. */
-function cycleScan(){
+async function cycleScan(){
   if(!scanCycler) return;
-  applyScanPlan(scanCycler.cycle());
+  const plan=scanCycler.cycle();
+  await applyScanPlan(plan);
   const status=$("#scanStatus");
-  if(status) status.textContent=`${scanCycler.current().pose?.title || "Pose"} — ${scanCycler.current().reason || ""}`;
+  if(status&&plan) status.textContent=`${plan.pose?.title || "Pose"} — ${plan.reason || ""}`;
 }
 async function moreScan(){
   if(!scanCycler) return;
   const plan=scanCycler.more();
   if(!plan) return;
-  applyScanPlan(plan);
+  await applyScanPlan(plan);
   const status=$("#scanStatus");
   if(status) status.textContent=`${plan.pose?.title || "Pose"} — ${plan.reason || ""}`;
 }
