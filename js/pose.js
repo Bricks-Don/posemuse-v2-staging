@@ -95,6 +95,25 @@ export function makeSteadyTracker(ms = 1000, threshold = 0.01) {
 }
 
 /**
+ * True when the optional steady shutter should take a photo. This is only a
+ * helper; it never blocks the manual shutter. A cooldown stops repeat shots.
+ */
+export function autoCaptureReady({ enabled = false, now = 0, pauseUntil = 0, snap = null, minHeight = 0.25 } = {}) {
+  if (!enabled) return false;
+  if (now < pauseUntil) return false;
+  if (!snap) return false;
+  return snap.height >= minHeight;
+}
+
+/** True when the hips have moved enough from `prev` to count as a new pose. */
+export function hipsMoved(prev, P, threshold = 0.04) {
+  if (!prev || !Array.isArray(P) || P.length < 25) return false;
+  const x = (P[23].x + P[24].x) / 2;
+  const y = (P[23].y + P[24].y) / 2;
+  return Math.hypot(x - prev.x, y - prev.y) >= threshold;
+}
+
+/**
  * One plain framing hint, or null. Hints are advisory only and never block
  * the shutter. Priority: feet, headroom, distance, centre.
  */

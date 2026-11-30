@@ -5,6 +5,9 @@ import {
   visible,
   computeSnap,
   framingHint,
+  makeSteadyTracker,
+  autoCaptureReady,
+  hipsMoved,
   videoCropRect,
   mapToStage,
   POSE_CONNECTIONS,
@@ -18,6 +21,8 @@ let overlayOffsetX = 0, overlayOffsetY = 0, activePointers = new Map(), pinchSta
 let poseDetector = null, poseLoopToken = 0, poseLandmarks = null, poseSmooth = null, poseStats = { avgMs: 0 };
 let poseLoadFailed = false;
 let guideOn = true, hintsOn = true, liteMode = false;
+let steadyShutter = false, steadyPauseUntil = 0, steadyCheck = makeSteadyTracker(1300, 0.008);
+let steadyNeedsMove = false, steadyLastHip = null;
 let hintShown = null, hintSince = 0, hintClearSince = 0;
 const overlayBoundsCache = new Map();
 const favoritesKey = "posemuse-v2-favorites";
@@ -161,6 +166,29 @@ function updateFramingHint(landmarks,now){
   }
 }
 
+/* Optional hands-free shot. Advisory only — the manual shutter always works. */
+function maybeSteadyCapture(landmarks,now){
+  if(!steadyShutter||!landmarks) return;
+  if(!$("#overlayPanel").classList.contains("hidden")) return;
+  if($("#cameraScreen").classList.contains("hidden")) return;
+  if(steadyNeedsMove){
+    if(!hipsMoved(steadyLastHip,landmarks)) return;
+    steadyNeedsMove=false;steadyLastHip=null;
+    steadyCheck=makeSteadyTracker(1300,0.008);
+    steadyPauseUntil=now+600;
+    return;
+  }
+  if(!steadyCheck(landmarks,now)) return;
+  const snap=computeSnap(landmarks);
+  if(!autoCaptureReady({enabled:steadyShutter,now,pauseUntil:steadyPauseUntil,snap})) return;
+  steadyNeedsMove=true;
+  steadyLastHip={x:(landmarks[23].x+landmarks[24].x)/2,y:(landmarks[23].y+landmarks[24].y)/2};
+  steadyCheck=makeSteadyTracker(1300,0.008);
+  steadyPauseUntil=now+1200;
+  toast("Steady — photo taken automatically.");
+  capturePhoto();
+}
+
 function stopPoseLoop(){
   poseLoopToken++;
   poseLandmarks=null;poseSmooth=null;
@@ -171,6 +199,9 @@ function stopPoseLoop(){
 async function startPoseLoop(){
   const token=++poseLoopToken;
   poseLandmarks=null;poseSmooth=null;hintShown=null;hintSince=0;hintClearSince=0;
+  steadyCheck=makeSteadyTracker(1300,0.008);
+  steadyPauseUntil=performance.now()+2500;
+  steadyNeedsMove=false;steadyLastHip=null;
   hideSmartHint();
   clearPoseCanvas();
   if(!poseDetector){
@@ -223,6 +254,7 @@ function runPoseLoop(token){
           poseLandmarks=poseSmooth;
           drawPose(poseLandmarks);
           updateFramingHint(poseLandmarks,now);
+          maybeSteadyCapture(poseLandmarks,now);
         }catch(err){
           // A single bad frame must never stop the camera.
         }
@@ -423,7 +455,7 @@ function buildDebugInfo(){
     `OVERLAY box: ${Math.round(or.width)} x ${Math.round(or.height)}`,
     `BODY detected: ${poseLandmarks ? "yes" : "no"}`,
     `BODY inference avg: ${poseStats.avgMs.toFixed(1)} ms`,
-    `BODY guide/hints/lite: ${guideOn}/${hintsOn}/${liteMode}`,
+    `BODY guide/hints/lite/steady: ${guideOn}/${hintsOn}/${liteMode}/${steadyShutter}`,
     ``,
     `TRACK label: ${track.label||"?"}`,
     `TRACK settings: ${JSON.stringify(track.settings)}`,
@@ -504,6 +536,7 @@ $("#fitBtn").addEventListener("click",fitMannequinToBody);
 $("#guideToggle").addEventListener("change",e=>{guideOn=e.target.checked;if(!guideOn)clearPoseCanvas();else drawPose(poseLandmarks);});
 $("#hintsToggle").addEventListener("change",e=>{hintsOn=e.target.checked;if(!hintsOn)hideSmartHint();});
 $("#liteToggle").addEventListener("change",e=>{liteMode=e.target.checked;});
+$("#steadyToggle").addEventListener("change",e=>{steadyShutter=e.target.checked;steadyCheck=makeSteadyTracker(1300,0.008);steadyNeedsMove=false;steadyLastHip=null;steadyPauseUntil=performance.now()+(e.target.checked?2500:0);toast(e.target.checked?"Steady shutter on — photo fires when you hold still":"Steady shutter off");});
 $("#adjustBtn").addEventListener("click",()=>setAdjustOpen($("#overlayPanel").classList.contains("hidden")));
 $("#closeAdjustBtn").addEventListener("click",()=>setAdjustOpen(false));
 $("#hideControlsBtn").addEventListener("click",()=>{setControlsHidden(true);toast("Controls hidden. Tap Show controls to bring them back.");});
