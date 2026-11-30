@@ -139,6 +139,13 @@ function updateShootUi(){
     next.textContent=shootIndex>=shootQueuePoses.length-1?"Finish":"Next pose →";
   }
 }
+async function openGuideMe(){
+  const p=(selectedPose&&poses.find(x=>x.id===selectedPose.id))||poses[0];
+  if(!p)return;
+  await openCamera(p);
+  await new Promise(r=>setTimeout(r,3000));
+  startSceneScan();
+}
 async function openCamera(p,{keepShoot=false}={}){
   if(p.ready===false){toast("Not ready yet — please choose another pose.");return;}
   if(!keepShoot){shootMode=false;shootQueuePoses=[];}
@@ -883,6 +890,7 @@ $("#categoryFilters").addEventListener("click",e=>{const b=e.target.closest("[da
 $("#locationFilter").addEventListener("change",e=>{activeLocation=e.target.value;render();});
 $("#backBtn").addEventListener("click",closeCamera);
 $("#shootListBtn").addEventListener("click",openShootPanel);
+$("#guideMeBtn").addEventListener("click",openGuideMe);
 $("#closeShoot").addEventListener("click",closeShootPanel);
 $("#startShootBtn").addEventListener("click",startShoot);
 $("#shootNextBtn").addEventListener("click",shootStep);
