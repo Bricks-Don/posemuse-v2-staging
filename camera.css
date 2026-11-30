@@ -250,12 +250,12 @@
   inset: 0;
   pointer-events: none;
   opacity: 0;
-  box-shadow: inset 0 0 70px 14px rgba(255, 196, 120, 0.55);
+  box-shadow: inset 0 0 110px 30px rgba(255, 196, 120, 0.8);
   transition: opacity 0.25s;
   z-index: 4;
 }
 .scan-glow.on { opacity: 1; animation: scanPulse 1.2s ease-in-out infinite; }
-@keyframes scanPulse { 50% { box-shadow: inset 0 0 90px 22px rgba(255, 196, 120, 0.8); } }
+@keyframes scanPulse { 50% { box-shadow: inset 0 0 150px 40px rgba(255, 196, 120, 1); } }
 .scan-text {
   position: absolute;
   top: 40%;

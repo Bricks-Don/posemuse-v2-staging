@@ -561,14 +561,19 @@ function applyScanPlan(plan){
   if(!stageWidth||!stageHeight) return;
   const scale=Number($("#scaleRange").value)/100;
   const overlayHeight=stageHeight*0.78*scale;
-  const feetY=plan.bottom*stageHeight;
-  const topY=feetY - plan.h*stageHeight;
+  const personHeight=overlayHeight*plan.h;
+  const feetY=stageHeight*plan.bottom;
+  const topY=feetY-personHeight;
   const centerY=(topY+feetY)/2;
   overlayOffsetX=Math.round(plan.cx*stageWidth - stageWidth/2);
   overlayOffsetY=Math.round(centerY - stageHeight/2);
   updateOverlay();
   mannequinMode="placed";
   scanPlan=plan;
+  const poseEl=$("#cameraPoseTitle");
+  if(plan.pose?.title) poseEl.textContent=plan.pose.title;
+  const numEl=$("#cameraPoseNumber");
+  if(plan.pose?.number) numEl.textContent=`POSE ${String(plan.pose.number).padStart(2,"0")} / 30`;
   return plan;
 }
 
